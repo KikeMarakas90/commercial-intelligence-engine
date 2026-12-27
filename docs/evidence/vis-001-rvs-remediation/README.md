@@ -5,7 +5,9 @@ The evidence in ../vis-001 is retained unchanged.
 
 - Frozen baseline d16533ef19079da72bbb157e71fb7ea47fa5c9ce
 - Reviewed head 12f5dc1a8183a5abe203a1e7b64be4114e838f23
-- Remediation source commit b3b38c03adb8e47051395bb674bbb3fc8e10b2df, tree bf410dbe89001b039ce7e5154ddb3da593e22db6
+- Remediated source head b3b38c03adb8e47051395bb674bbb3fc8e10b2df, tree bf410dbe89001b039ce7e5154ddb3da593e22db6
+- Most of the fix is in an automatic platform commit, 5cf2332, followed by b3b38c0. Review the whole range
+  12f5dc1..b3b38c0 (source.diff); 658a4e3 in that range is asset metadata only.
 - Python 3.12.16, rebuilt isolated venv, 45/45 locked pins (environment.txt, pip-check.txt)
 
 ## Findings

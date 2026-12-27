@@ -1,4 +1,5 @@
- dashboard/ui/context.py     |  2 +-
- dashboard/views/lab.py      |  5 +----
- tests/test_visualization.py | 16 +++++++++++++---
- 3 files changed, 15 insertions(+), 8 deletions(-)
+ dashboard/ui/context.py      | 233 +++++++++++++++++++++++++++++++++++++++----
+ dashboard/views/assurance.py |   2 +
+ dashboard/views/lab.py       |   2 +-
+ tests/test_visualization.py  | 106 +++++++++++++++++++-
+ 4 files changed, 319 insertions(+), 24 deletions(-)
