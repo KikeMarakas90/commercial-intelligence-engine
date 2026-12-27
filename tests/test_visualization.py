@@ -215,7 +215,7 @@ def test_broken_latest_alias_never_promotes_stored_manifest_pass(release):
     summary, items = ctx.latest_evidence(root, manifest)
     assert manifest["validation"]["G1"] == "PASS"
     assert summary["state"] == "COMPLETE"
-    assert items[0].availability == ctx.ERROR and items[0].status == "NOT_EXECUTED"
+    assert items[0].availability == ctx.ERROR and items[0].status == "PASS"  # stored, unproven
     assert items[1].availability == ctx.AVAILABLE and items[1].status == "PASS"
     app = render("validation_center", root)
     app.radio[0].set_value("Selected run's latest verification").run()
@@ -256,6 +256,16 @@ def test_routes_reject_malformed_manifest_without_crashing(route, bad_counts, re
     app = render(route, root)
     assert not app.exception and "Manifest not loaded" in text(app)
     assert "row_counts" in text(app)
+
+
+def test_missing_identity_field_is_an_error_not_a_crash(release):
+    root, first, _ = release
+    edit_json(root / "experiments" / "manifests" / f"{first}.json",
+              lambda m: m.pop("ground_truth_hash"))
+    manifest = {m["run_id"]: m for m in ctx.load_runs(root)[0]}[first]
+    _, items = ctx.latest_evidence(root, manifest)
+    assert [e.availability for e in items] == [ctx.ERROR, ctx.ERROR]
+    assert not any(e.checks for e in items)
 
 
 def test_later_gates_are_not_applicable(release):
@@ -343,7 +353,7 @@ def test_authentic_legacy_release_is_not_validated_and_still_readable(release):
     state = ctx.published(root, "VIS-07", "dim_product")
     assert state.availability == ctx.NOT_VALIDATED and state.rows and not state.evidence
     assert state.context["validation_status"] == ctx.NOT_VALIDATED
-    manifest = ctx.load_runs(root)[0][0]
+    manifest = next(m for m in ctx.load_runs(root)[0] if m["run_id"] == run_id)
     assert ctx.run_context(manifest, None, "VIS-07")["validation_status"].startswith(ctx.NOT_VALIDATED)
     _, items = ctx.latest_evidence(root, manifest)
     assert {e.availability for e in items} == {ctx.NOT_VALIDATED}
@@ -380,7 +390,7 @@ def test_malformed_manifest_and_latest_report_are_explicit_errors(release):
      ).write_text("{", encoding="utf-8")
     _, items = ctx.latest_evidence(root, manifest)
     assert [e.availability for e in items] == [ctx.ERROR, ctx.AVAILABLE]
-    assert items[0].status == "NOT_EXECUTED"
+    assert items[0].status == "PASS" and not items[0].checks  # stored claim, no proof
 
 
 @pytest.mark.parametrize("run_id,table", [

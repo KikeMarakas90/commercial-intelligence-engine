@@ -356,7 +356,7 @@ def latest_evidence(root: Path, manifest: dict) -> tuple[dict, list[GateEvidence
                 raise ReadError(f"{gate} current report alias is missing or unreadable") from None
             out.append(GateEvidence(gate, AVAILABLE, status, "bound to the latest attempt",
                                     _rows(report), attempt, digest, relative))
-        except (ReadError, AttributeError, TypeError) as exc:
+        except (ReadError, AttributeError, KeyError, TypeError) as exc:
             out.append(GateEvidence(
                 gate, ERROR, status=(manifest.get("validation") or {}).get(gate, "NOT_EXECUTED"),
                 detail=str(exc)))
