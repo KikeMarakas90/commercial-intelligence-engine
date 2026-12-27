@@ -95,6 +95,8 @@ def validation_center(root):
         manifest = select_run(root)
         if manifest is None:
             return
+        st.caption("Manifest gate values are stored claims; evidence availability below is checked "
+                   "separately against the selected verification attempt.")
         theme.source_context(ctx.run_context(manifest, ctx.pointer_run_id(root), "VIS-08"))
         summary, items = ctx.latest_evidence(root, manifest)
         st.markdown(f"Latest verification: **{summary['state']}** · attempt "

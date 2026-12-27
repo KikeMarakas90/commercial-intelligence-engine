@@ -15,6 +15,7 @@ from cie.orchestration.pipeline import FoundationPipeline, VerificationError
 
 sys.path.insert(0, str(ROOT / "dashboard"))
 from ui import context as ctx  # noqa: E402
+from views.lab import _record as lab_record  # noqa: E402
 
 ROUTES = ["performance", "attribution", "customers", "drift",
           "scenario_lab", "comparison", "explorer", "validation_center"]
@@ -191,6 +192,72 @@ def test_latest_verification_is_bound_and_complete(release):
     assert all(row["evidence_type"] and row["verification_scope"] for row in items[1].checks)
 
 
+def test_latest_verification_rejects_changed_manifest_binding(release):
+    root, first, _ = release
+    path = root / "experiments" / "manifests" / f"{first}.json"
+    edit_json(path, lambda m: m["row_counts"].update(fact_transactions=777777))
+    manifest = {m["run_id"]: m for m in ctx.load_runs(root)[0]}[first]
+    summary, items = ctx.latest_evidence(root, manifest)
+    assert summary["state"] == "COMPLETE"
+    assert [item.availability for item in items] == [ctx.ERROR, ctx.ERROR]
+    assert all("binding" in item.detail for item in items)
+    app = render("validation_center", root)
+    app.radio[0].set_value("Selected run's latest verification").run()
+    app.selectbox[0].set_value(first).run()
+    assert "stored claims" in text(app)
+    assert "ERROR" in text(app)
+
+
+def test_broken_latest_alias_never_promotes_stored_manifest_pass(release):
+    root, first, _ = release
+    (root / "experiments" / "results" / first / "G1.json").write_text("{", encoding="utf-8")
+    manifest = {m["run_id"]: m for m in ctx.load_runs(root)[0]}[first]
+    summary, items = ctx.latest_evidence(root, manifest)
+    assert manifest["validation"]["G1"] == "PASS"
+    assert summary["state"] == "COMPLETE"
+    assert items[0].availability == ctx.ERROR and items[0].status == "NOT_EXECUTED"
+    assert items[1].availability == ctx.AVAILABLE and items[1].status == "PASS"
+    app = render("validation_center", root)
+    app.radio[0].set_value("Selected run's latest verification").run()
+    app.selectbox[0].set_value(first).run()
+    assert "stored claims" in text(app) and "NOT_VALIDATED" in text(app)
+
+
+@pytest.mark.parametrize("count", [0, "malformed", None])
+def test_manifest_row_counts_distinguish_valid_zero_from_missing_or_bad(count, release):
+    root, first, _ = release
+    path = root / "experiments" / "manifests" / f"{first}.json"
+    if count is None:
+        edit_json(path, lambda m: m.pop("row_counts"))
+    else:
+        edit_json(path, lambda m: m["row_counts"].update(fact_transactions=count))
+    runs, errors = ctx.load_runs(root)
+    if count == 0:
+        manifest = next(m for m in runs if m["run_id"] == first)
+        assert manifest["row_counts"]["fact_transactions"] == 0
+        assert lab_record(manifest)["rows: fact_transactions"] == "0"
+        assert not errors
+    else:
+        assert first not in {m["run_id"] for m in runs}
+        assert errors and "row_counts" in errors[0]
+
+
+@pytest.mark.parametrize("route", ["explorer", "scenario_lab", "comparison"])
+@pytest.mark.parametrize("bad_counts", ["malformed", "missing"])
+def test_routes_reject_malformed_manifest_without_crashing(route, bad_counts, release):
+    root, first, _ = release
+    path = root / "experiments" / "manifests" / f"{first}.json"
+    if bad_counts == "missing":
+        edit_json(path, lambda m: m.pop("row_counts"))
+    else:
+        edit_json(path, lambda m: m.update(row_counts="malformed"))
+    runs, errors = ctx.load_runs(root)
+    assert first not in {m["run_id"] for m in runs} and errors
+    app = render(route, root)
+    assert not app.exception and "Manifest not loaded" in text(app)
+    assert "row_counts" in text(app)
+
+
 def test_later_gates_are_not_applicable(release):
     app = render("validation_center", release[0])
     frame = app.dataframe[-1].value
@@ -247,15 +314,36 @@ def test_broken_release_is_error_with_no_rows_or_badge(kind, release):
     assert digests(root) == before
 
 
-def test_legacy_release_is_not_validated(release):
+@pytest.mark.parametrize("damage", ["missing_release_id", "partial_binding", "all_binding_fields"])
+def test_damaged_bound_pointer_is_error_without_rows(damage, release):
+    root = release[0]
+    if damage == "missing_release_id":
+        edit_json(pointer_path(root), lambda p: p.pop("release_id"))
+    elif damage == "partial_binding":
+        edit_json(pointer_path(root), lambda p: p.pop("verification_attempt_id"))
+    else:
+        edit_json(pointer_path(root), lambda p: [p.pop(k) for k in (
+            "verification_attempt_id", "report_paths", "report_fingerprints")])
+    state = ctx.published(root, "VIS-07", "dim_product")
+    assert state.availability == ctx.ERROR and state.rows is None and not state.evidence
+    assert state.context["release_id"] is None
+    assert not ctx.pointer_run_id(root)
+    app = render("explorer", root)
+    assert "ERROR" in text(app) and not app.success
+
+
+def test_authentic_legacy_release_is_not_validated_and_still_readable(release):
     root = release[0]
     edit_json(pointer_path(root), lambda p: [p.pop(k) for k in (
         "verification_attempt_id", "report_paths", "report_fingerprints")])
+    run_id = json.loads(pointer_path(root).read_text())["run_id"]
+    manifest_path = root / "experiments" / "manifests" / f"{run_id}.json"
+    edit_json(manifest_path, lambda m: [m.pop(k) for k in (
+        "evidence_binding_version", "verification")])
     state = ctx.published(root, "VIS-07", "dim_product")
     assert state.availability == ctx.NOT_VALIDATED and state.rows and not state.evidence
     assert state.context["validation_status"] == ctx.NOT_VALIDATED
     manifest = ctx.load_runs(root)[0][0]
-    manifest.pop("verification")
     assert ctx.run_context(manifest, None, "VIS-07")["validation_status"].startswith(ctx.NOT_VALIDATED)
     _, items = ctx.latest_evidence(root, manifest)
     assert {e.availability for e in items} == {ctx.NOT_VALIDATED}

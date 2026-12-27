@@ -9,6 +9,7 @@ from . import select_run
 
 
 def _record(manifest: dict) -> dict:
+    ctx.validate_manifest_for_ui(manifest)
     validation = manifest.get("validation") or {}
     verification = manifest.get("verification") or {}
     counts = manifest.get("row_counts") or {}
@@ -37,7 +38,9 @@ def scenario_lab(root):
     if manifest is None:
         return
     theme.source_context(ctx.run_context(manifest, ctx.pointer_run_id(root), "VIS-05"))
-    runs, _ = ctx.load_runs(root)
+    runs, errors = ctx.load_runs(root)
+    for message in errors:
+        theme.state(ctx.ERROR, f"Manifest not loaded. {message}")
     st.subheader("Runs by scenario")
     theme.table([{key: str(_record(m)[key]) for key in (
         "scenario_id", "scenario_version", "seed", "run_id", "publication_outcome", "verification")}

@@ -6,12 +6,20 @@ nothing reads experiments/ground_truth.
 import hashlib
 import itertools
 import re
+from datetime import datetime
 from dataclasses import dataclass, field
 from pathlib import Path
+from uuid import UUID
 
 from cie import config, consumption
 from cie.contracts import SCHEMA_VERSION, TABLES
-from cie.orchestration.pipeline import strict_json_loads, validate_release_pointer
+from cie.orchestration.pipeline import (
+    EVIDENCE_BINDING_VERSION,
+    REPORT_FORMAT_VERSION,
+    _identity_binding,
+    strict_json_loads,
+    validate_release_pointer,
+)
 from cie.storage import hashing
 from cie.validation import foundation
 
@@ -35,6 +43,11 @@ FUTURE_GATES = ("G3", "G4", "G5", "G6")
 _RUN_ID = re.compile(r"RUN-[0-9a-fA-F-]{36}")
 _DATASET_ID = re.compile(r"DS-[0-9a-f]{64}")
 _ATTEMPT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+_SHA256 = re.compile(r"[0-9a-f]{64}")
+_RELEASE_ID = re.compile(r"REL-[0-9a-fA-F-]{36}")
+_BINDING_FIELDS = {"verification_attempt_id", "report_paths", "report_fingerprints"}
+_RUN_STATES = {"COMPLETE", "FAILED", "IN_PROGRESS", "NOT_EXECUTED"}
+_GATE_STATES = {"PASS", "FAIL", "SKIP", "NOT_EXECUTED", "NOT_APPLICABLE"}
 
 
 class ReadError(Exception):
@@ -66,6 +79,86 @@ def _read_object(path: Path) -> tuple[dict, bytes]:
     return value, raw
 
 
+def validate_manifest_for_ui(manifest: dict, expected_run_id: str | None = None) -> dict:
+    """Validate the persisted shapes consumed by Explorer, Lab and evidence views."""
+    if not isinstance(manifest, dict):
+        raise ReadError("manifest is not an object")
+    run_id = manifest.get("run_id")
+    if not safe_run_id(run_id) or (expected_run_id is not None and run_id != expected_run_id):
+        raise ReadError("manifest run_id is unsafe or inconsistent")
+
+    for key in ("scenario_id", "scenario_version", "engine_version", "started_at",
+                "publication_status"):
+        if not isinstance(manifest.get(key), str) or not manifest[key]:
+            raise ReadError(f"manifest {key} is missing or malformed")
+    seed = manifest.get("seed")
+    if isinstance(seed, bool) or not isinstance(seed, int) or seed < 0:
+        raise ReadError("manifest seed is missing or malformed")
+    if (not isinstance(manifest.get("dataset_hash"), str)
+            or not _SHA256.fullmatch(manifest["dataset_hash"])
+            or manifest.get("dataset_id") != f"DS-{manifest['dataset_hash']}"):
+        raise ReadError("manifest dataset identity is malformed")
+    if not isinstance(manifest.get("config_hash"), str) or not _SHA256.fullmatch(
+            manifest["config_hash"]):
+        raise ReadError("manifest config_hash is missing or malformed")
+    try:
+        datetime.fromisoformat(manifest["started_at"])
+    except ValueError:
+        raise ReadError("manifest started_at is malformed") from None
+
+    counts = manifest.get("row_counts")
+    if not isinstance(counts, dict) or set(counts) != set(TABLES):
+        raise ReadError("manifest row_counts must contain the complete table registry")
+    for name, count in counts.items():
+        if isinstance(count, bool) or not isinstance(count, int) or count < 0:
+            raise ReadError(f"manifest row_counts.{name} is missing or malformed")
+
+    binding_version = manifest.get("evidence_binding_version")
+    if (binding_version is not None and binding_version != EVIDENCE_BINDING_VERSION):
+        raise ReadError("manifest evidence binding version is unsupported")
+
+    validation = manifest.get("validation")
+    if not isinstance(validation, dict):
+        raise ReadError("manifest validation is malformed")
+    for gate in GATES:
+        status = validation.get(gate)
+        if not isinstance(status, str) or status not in _GATE_STATES:
+            raise ReadError(f"manifest validation.{gate} is missing or malformed")
+
+    verification = manifest.get("verification")
+    if verification is None and binding_version is not None:
+        raise ReadError("bound manifest is missing its verification record")
+    if verification is not None:
+        if not isinstance(verification, dict):
+            raise ReadError("manifest verification is malformed")
+        state = verification.get("status")
+        if not isinstance(state, str) or state not in _RUN_STATES:
+            raise ReadError("manifest verification.status is missing or malformed")
+        if state == "COMPLETE":
+            if binding_version != EVIDENCE_BINDING_VERSION:
+                raise ReadError("complete verification has no supported evidence binding version")
+            attempt = verification.get("attempt_id")
+            paths = verification.get("report_paths")
+            fingerprints = verification.get("report_fingerprints")
+            runtime = verification.get("runtime")
+            if not isinstance(attempt, str) or not _ATTEMPT_ID.fullmatch(attempt):
+                raise ReadError("manifest verification attempt is malformed")
+            expected_paths = {gate: f"verification_attempts/{attempt}/{gate}.json"
+                              for gate in GATES}
+            if paths != expected_paths:
+                raise ReadError("manifest verification report paths are malformed")
+            if (not isinstance(fingerprints, dict) or set(fingerprints) != set(GATES)
+                    or any(not isinstance(value, str) or not _SHA256.fullmatch(value)
+                           for value in fingerprints.values())):
+                raise ReadError("manifest verification report fingerprints are malformed")
+            if not isinstance(runtime, dict):
+                raise ReadError("manifest verification runtime is malformed")
+        elif verification.get("failure") is not None and not isinstance(
+                verification.get("failure"), dict):
+            raise ReadError("manifest verification failure is malformed")
+    return manifest
+
+
 def make_context(source_mode: str, view: str, **values) -> dict:
     """Every context carries every field; unsupported ones stay NOT_APPLICABLE."""
     context = {"context_version": CONTEXT_VERSION, "source_mode": source_mode, "view": view}
@@ -90,11 +183,7 @@ def load_runs(root: Path) -> tuple[list[dict], list[str]]:
             if not safe_run_id(path.stem):
                 raise ReadError(f"{path.name}: unsafe run id")
             manifest, _ = _read_object(_inside(root, "experiments", "manifests", path.name))
-            if manifest.get("run_id") != path.stem:
-                raise ReadError(f"{path.name}: run_id does not match the file name")
-            for key in ("validation", "verification"):
-                if not isinstance(manifest.get(key, {}), dict):
-                    raise ReadError(f"{path.name}: {key} is malformed")
+            validate_manifest_for_ui(manifest, path.stem)
             runs.append(manifest)
         except ReadError as exc:
             errors.append(str(exc))
@@ -155,8 +244,22 @@ class GateEvidence:
     path: str | None = None
 
 
-def _report(root: Path, run_id: str, gate: str, relative: str, composite: bool):
+def _report(root: Path, run_id: str, gate: str, relative: str, composite: bool,
+            *, expected_attempt: str | None = None,
+            expected_binding: dict | None = None,
+            expected_runtime: dict | None = None):
     report, raw = _read_object(_inside(root, "experiments", "results", run_id, relative))
+    report_version = report.get("report_format_version")
+    if (report_version != REPORT_FORMAT_VERSION
+            and not (expected_attempt is None and report_version is None)):
+        raise ReadError(f"{gate} report format is unsupported")
+    if expected_attempt is not None:
+        if report.get("verification_attempt_id") != expected_attempt:
+            raise ReadError(f"{gate} report attempt does not match the latest verification")
+        if report.get("binding") != expected_binding:
+            raise ReadError(f"{gate} report binding does not match the complete manifest identity")
+        if report.get("verification_runtime") != expected_runtime:
+            raise ReadError(f"{gate} report runtime does not match the latest verification")
     try:
         aggregate = foundation.validate_gate_checks(report.get("checks"), gate, composite=composite)
     except foundation.GateRegistryError as exc:
@@ -198,6 +301,14 @@ def latest_evidence(root: Path, manifest: dict) -> tuple[dict, list[GateEvidence
                    "attempt_id": verification.get("attempt_id")}
     if not safe_run_id(run_id):
         return summary, [GateEvidence(g, ERROR, detail="unsafe run id") for g in GATES]
+    try:
+        validate_manifest_for_ui(manifest, run_id)
+    except ReadError as exc:
+        summary["state"] = ERROR
+        summary["failure"] = {"reason": str(exc)}
+        validation = manifest.get("validation") if isinstance(manifest.get("validation"), dict) else {}
+        return summary, [GateEvidence(
+            g, ERROR, status=validation.get(g, "NOT_EXECUTED"), detail=str(exc)) for g in GATES]
     if verification and summary["state"] != "COMPLETE":
         # Aliases may belong to another attempt, so none are shown.
         return summary, [GateEvidence(g, NOT_VALIDATED, detail="latest verification did not complete",
@@ -226,18 +337,29 @@ def latest_evidence(root: Path, manifest: dict) -> tuple[dict, list[GateEvidence
             relative = f"verification_attempts/{attempt}/{gate}.json"
             if (verification.get("report_paths") or {}).get(gate) != relative:
                 raise ReadError(f"{gate} report path is inconsistent")
-            report, raw, status = _report(root, run_id, gate, relative, composite)
+            report, raw, status = _report(
+                root, run_id, gate, relative, composite,
+                expected_attempt=attempt,
+                expected_binding=_identity_binding(manifest),
+                expected_runtime=verification["runtime"])
             digest = hashlib.sha256(raw).hexdigest()
             if digest != (verification.get("report_fingerprints") or {}).get(gate):
                 raise ReadError(f"{gate} report fingerprint mismatch")
             if (report.get("verification_attempt_id") != attempt
-                    or (report.get("binding") or {}).get("dataset_id") != manifest.get("dataset_id")
                     or (manifest.get("validation") or {}).get(gate) != status):
                 raise ReadError(f"{gate} report does not match the manifest")
+            alias = _inside(root, "experiments", "results", run_id, f"{gate}.json")
+            try:
+                if alias.read_bytes() != raw:
+                    raise ReadError(f"{gate} current report alias differs from its bound attempt")
+            except OSError:
+                raise ReadError(f"{gate} current report alias is missing or unreadable") from None
             out.append(GateEvidence(gate, AVAILABLE, status, "bound to the latest attempt",
                                     _rows(report), attempt, digest, relative))
         except (ReadError, AttributeError, TypeError) as exc:
-            out.append(GateEvidence(gate, ERROR, detail=str(exc)))
+            out.append(GateEvidence(
+                gate, ERROR, status=(manifest.get("validation") or {}).get(gate, "NOT_EXECUTED"),
+                detail=str(exc)))
     return summary, out
 
 
@@ -272,7 +394,81 @@ def pointer_run_id(root: Path) -> str | None:
     except ReadError:
         return None
     run_id = pointer.get("run_id")
-    return run_id if safe_run_id(run_id) else None
+    if not safe_run_id(run_id):
+        return None
+    try:
+        manifest, _ = _read_object(_inside(root, "experiments", "manifests", f"{run_id}.json"))
+        validate_manifest_for_ui(manifest, run_id)
+        _validate_pointer_envelope(pointer, manifest)
+    except ReadError:
+        return None
+    return run_id
+
+
+def _validate_pointer_envelope(pointer: dict, manifest: dict) -> bool:
+    """Validate common pointer fields and classify genuine legacy vs partial binding.
+
+    Returns True for a complete bound pointer, False only for a genuine legacy pointer.
+    """
+    if not isinstance(pointer, dict):
+        raise ReadError("release pointer is not an object")
+    for key in ("release_id", "run_id", "dataset_id", "dataset_hash", "engine_version",
+                "published_at", "validation_profile", "validation_status"):
+        if key not in pointer:
+            raise ReadError(f"release pointer {key} is missing")
+    if (not isinstance(pointer["release_id"], str)
+            or not _RELEASE_ID.fullmatch(pointer["release_id"])):
+        raise ReadError("release pointer release_id is malformed")
+    try:
+        UUID(pointer["release_id"][4:])
+    except ValueError:
+        raise ReadError("release pointer release_id is malformed") from None
+    if (not safe_run_id(pointer["run_id"])
+            or pointer["run_id"] != manifest.get("run_id")
+            or pointer["dataset_id"] != manifest.get("dataset_id")
+            or pointer["dataset_hash"] != manifest.get("dataset_hash")
+            or pointer["dataset_id"] != f"DS-{pointer['dataset_hash']}"):
+        raise ReadError("release pointer and manifest identity disagree")
+    if (pointer["engine_version"] != manifest.get("engine_version")
+            or not isinstance(pointer["engine_version"], str)):
+        raise ReadError("release pointer engine version disagrees with the manifest")
+    if pointer["validation_profile"] != "FOUNDATION" or pointer["validation_status"] != "PASS":
+        raise ReadError("release pointer validation identity is unsupported")
+    if not isinstance(pointer["published_at"], str):
+        raise ReadError("release pointer published_at is malformed")
+    try:
+        datetime.fromisoformat(pointer["published_at"])
+    except ValueError:
+        raise ReadError("release pointer published_at is malformed") from None
+
+    present = _BINDING_FIELDS.intersection(pointer)
+    manifest_verification = manifest.get("verification") or {}
+    manifest_indicates_binding = bool(
+        manifest.get("evidence_binding_version")
+        or manifest_verification.get("attempt_id")
+        or manifest_verification.get("report_paths")
+        or manifest_verification.get("report_fingerprints"))
+    if not present:
+        if manifest_indicates_binding:
+            raise ReadError("bound manifest has a legacy-shaped pointer; lineage fields are missing")
+        return False
+    if present != _BINDING_FIELDS:
+        raise ReadError("release pointer has partial evidence-binding fields")
+    attempt = pointer["verification_attempt_id"]
+    paths = pointer["report_paths"]
+    fingerprints = pointer["report_fingerprints"]
+    if not isinstance(attempt, str) or not _ATTEMPT_ID.fullmatch(attempt):
+        raise ReadError("release pointer verification attempt is malformed")
+    expected_paths = {gate: f"verification_attempts/{attempt}/{gate}.json" for gate in GATES}
+    if paths != expected_paths:
+        raise ReadError("release pointer report paths are malformed")
+    if (not isinstance(fingerprints, dict) or set(fingerprints) != set(GATES)
+            or any(not isinstance(value, str) or not _SHA256.fullmatch(value)
+                   for value in fingerprints.values())):
+        raise ReadError("release pointer report fingerprints are malformed")
+    if not manifest_indicates_binding:
+        raise ReadError("release pointer is bound but its manifest has no binding contract")
+    return True
 
 
 def published(root: Path, view: str, table: str | None = None) -> Published:
@@ -295,15 +491,14 @@ def published(root: Path, view: str, table: str | None = None) -> Published:
             raise ReadError("release pointer identity is malformed")
         _inside(root, "data", "canonical", dataset_id, "foundation.duckdb")
         manifest, _ = _read_object(_inside(root, "experiments", "manifests", f"{run_id}.json"))
-        if manifest.get("run_id") != run_id or manifest.get("dataset_id") != dataset_id:
-            raise ReadError("release pointer and manifest identity disagree")
+        validate_manifest_for_ui(manifest, run_id)
 
-        legacy = "verification_attempt_id" not in pointer
-        if not legacy:
+        bound = _validate_pointer_envelope(pointer, manifest)
+        if bound:
             validate_release_pointer(Path(root), pointer)
 
         evidence = []
-        if not legacy:
+        if bound:
             cfg = run_config(root, manifest)
             for gate in GATES:
                 relative = pointer["report_paths"][gate]
@@ -328,12 +523,12 @@ def published(root: Path, view: str, table: str | None = None) -> Published:
         dataset_id=dataset_id, run_id=run_id, release_id=pointer.get("release_id"),
         scenario_id=manifest.get("scenario_id"), seed=manifest.get("seed"),
         verification_attempt_id=pointer.get("verification_attempt_id"),
-        validation_status=NOT_VALIDATED if legacy else pointer.get("validation_status"),
+        validation_status=NOT_VALIDATED if not bound else pointer.get("validation_status"),
         validation_profile=pointer.get("validation_profile"),
         engine_version=pointer.get("engine_version"), schema_version=SCHEMA_VERSION,
         published_at=pointer.get("published_at"), evidence_cutoff=pointer.get("published_at"),
     )
-    if legacy:
+    if not bound:
         return Published(
             NOT_VALIDATED,
             "LEGACY_UNBOUND: this release predates evidence binding; its lineage is not verified.",
