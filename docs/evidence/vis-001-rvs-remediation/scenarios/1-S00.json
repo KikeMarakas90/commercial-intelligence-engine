@@ -1,0 +1,15 @@
+{
+  "result": "PASS",
+  "command": "run",
+  "run_id": "RUN-3e6463fd-7244-4a28-ae1d-ede379295a3e",
+  "scenario_id": "S00",
+  "seed": 42,
+  "dataset_id": "DS-c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+  "transactions": 20785,
+  "storage_backend": "PARQUET_DUCKDB",
+  "G1": "PASS",
+  "G2": "PASS",
+  "verification": "COMPLETE",
+  "publication_status": "PUBLISHED",
+  "publication_outcome": "COMMITTED"
+}

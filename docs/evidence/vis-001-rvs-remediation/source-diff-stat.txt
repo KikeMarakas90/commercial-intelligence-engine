@@ -1,0 +1,4 @@
+ dashboard/ui/context.py     |  2 +-
+ dashboard/views/lab.py      |  5 +----
+ tests/test_visualization.py | 16 +++++++++++++---
+ 3 files changed, 15 insertions(+), 8 deletions(-)

@@ -1,0 +1,257 @@
+{
+ "isolated/desktop/performance": {
+  "heading": "VIS-01 \u00b7 Performance Overview",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/desktop/attribution": {
+  "heading": "VIS-02 \u00b7 Economic Attribution",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/desktop/customers": {
+  "heading": "VIS-03 \u00b7 Customer Dynamics",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/desktop/drift": {
+  "heading": "VIS-04 \u00b7 Drift & Signal Observatory",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/desktop/scenario-lab": {
+  "heading": "VIS-05 \u00b7 Scenario Lab",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/desktop/comparison": {
+  "heading": "VIS-06 \u00b7 Experiment Comparison",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/desktop/foundation-explorer": {
+  "heading": "VIS-07 \u00b7 Foundation Explorer",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/desktop/validation-center": {
+  "heading": "VIS-08 \u00b7 Validation Center",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/desktop/pageerrors": [],
+ "isolated/tablet/performance": {
+  "heading": "VIS-01 \u00b7 Performance Overview",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/tablet/attribution": {
+  "heading": "VIS-02 \u00b7 Economic Attribution",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/tablet/customers": {
+  "heading": "VIS-03 \u00b7 Customer Dynamics",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/tablet/drift": {
+  "heading": "VIS-04 \u00b7 Drift & Signal Observatory",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/tablet/scenario-lab": {
+  "heading": "VIS-05 \u00b7 Scenario Lab",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/tablet/comparison": {
+  "heading": "VIS-06 \u00b7 Experiment Comparison",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/tablet/foundation-explorer": {
+  "heading": "VIS-07 \u00b7 Foundation Explorer",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/tablet/validation-center": {
+  "heading": "VIS-08 \u00b7 Validation Center",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/tablet/pageerrors": [],
+ "isolated/mobile/performance": {
+  "heading": "VIS-01 \u00b7 Performance Overview",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/mobile/attribution": {
+  "heading": "VIS-02 \u00b7 Economic Attribution",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/mobile/customers": {
+  "heading": "VIS-03 \u00b7 Customer Dynamics",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/mobile/drift": {
+  "heading": "VIS-04 \u00b7 Drift & Signal Observatory",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/mobile/scenario-lab": {
+  "heading": "VIS-05 \u00b7 Scenario Lab",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/mobile/comparison": {
+  "heading": "VIS-06 \u00b7 Experiment Comparison",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/mobile/foundation-explorer": {
+  "heading": "VIS-07 \u00b7 Foundation Explorer",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/mobile/validation-center": {
+  "heading": "VIS-08 \u00b7 Validation Center",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "isolated/mobile/pageerrors": [],
+ "live/desktop/performance": {
+  "heading": "VIS-01 \u00b7 Performance Overview",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/desktop/attribution": {
+  "heading": "VIS-02 \u00b7 Economic Attribution",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/desktop/customers": {
+  "heading": "VIS-03 \u00b7 Customer Dynamics",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/desktop/drift": {
+  "heading": "VIS-04 \u00b7 Drift & Signal Observatory",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/desktop/scenario-lab": {
+  "heading": "VIS-05 \u00b7 Scenario Lab",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/desktop/comparison": {
+  "heading": "VIS-06 \u00b7 Experiment Comparison",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/desktop/foundation-explorer": {
+  "heading": "VIS-07 \u00b7 Foundation Explorer",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/desktop/validation-center": {
+  "heading": "VIS-08 \u00b7 Validation Center",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/desktop/pageerrors": [],
+ "live/tablet/performance": {
+  "heading": "VIS-01 \u00b7 Performance Overview",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/tablet/attribution": {
+  "heading": "VIS-02 \u00b7 Economic Attribution",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/tablet/customers": {
+  "heading": "VIS-03 \u00b7 Customer Dynamics",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/tablet/drift": {
+  "heading": "VIS-04 \u00b7 Drift & Signal Observatory",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/tablet/scenario-lab": {
+  "heading": "VIS-05 \u00b7 Scenario Lab",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/tablet/comparison": {
+  "heading": "VIS-06 \u00b7 Experiment Comparison",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/tablet/foundation-explorer": {
+  "heading": "VIS-07 \u00b7 Foundation Explorer",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/tablet/validation-center": {
+  "heading": "VIS-08 \u00b7 Validation Center",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/tablet/pageerrors": [],
+ "live/mobile/performance": {
+  "heading": "VIS-01 \u00b7 Performance Overview",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/mobile/attribution": {
+  "heading": "VIS-02 \u00b7 Economic Attribution",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/mobile/customers": {
+  "heading": "VIS-03 \u00b7 Customer Dynamics",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/mobile/drift": {
+  "heading": "VIS-04 \u00b7 Drift & Signal Observatory",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/mobile/scenario-lab": {
+  "heading": "VIS-05 \u00b7 Scenario Lab",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/mobile/comparison": {
+  "heading": "VIS-06 \u00b7 Experiment Comparison",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/mobile/foundation-explorer": {
+  "heading": "VIS-07 \u00b7 Foundation Explorer",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/mobile/validation-center": {
+  "heading": "VIS-08 \u00b7 Validation Center",
+  "exceptions": 0,
+  "h_overflow": false
+ },
+ "live/mobile/pageerrors": [],
+ "default_heading": "VIS-07 \u00b7 Foundation Explorer",
+ "tab Dataset Explorer": 0,
+ "tab Run History": 0,
+ "tab Provenance": 0,
+ "keyboard_nav": {
+  "tabs_needed": 15,
+  "heading": "VIS-08 \u00b7 Validation Center"
+ },
+ "keyboard_radio_checked": true
+}
