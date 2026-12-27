@@ -42,17 +42,41 @@ def write(directory: Path, tables: dict, dataset_id: str) -> None:
 
 def read_parquet(directory: Path) -> dict:
     import pyarrow.parquet as pq
-    return {n: pq.read_table(directory / f"{n}.parquet").to_pylist() for n in TABLES}
+    out = {}
+    for name, spec in TABLES.items():
+        path = directory / f"{name}.parquet"
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        parquet = pq.ParquetFile(path)
+        if tuple(parquet.schema_arrow.names) != spec.names:
+            raise ValueError(f"{path.name}: unexpected columns")
+        out[name] = parquet.read().to_pylist()
+    return out
 
 
-def read_duckdb(directory: Path) -> dict:
+def read_duckdb(directory: Path, schema: str = "canonical") -> dict:
     import duckdb
-    con = duckdb.connect(str(directory / "foundation.duckdb"), read_only=True)
+    if schema not in {"canonical", "published"}:
+        raise ValueError(f"unsupported schema: {schema}")
+    path = directory / "foundation.duckdb"
+    if not path.is_file():
+        raise FileNotFoundError(path)
+    con = duckdb.connect(str(path), read_only=True)
     try:
         out = {}
         for name, spec in TABLES.items():
-            rows = con.execute(f"SELECT {', '.join(spec.names)} FROM canonical.{name}").fetchall()
+            described = con.execute(f"DESCRIBE SELECT * FROM {schema}.{name}").fetchall()
+            columns = tuple(row[0] for row in described)
+            if columns != spec.names:
+                raise ValueError(f"{schema}.{name}: unexpected columns {columns}")
+            rows = con.execute(
+                f"SELECT {', '.join(spec.names)} FROM {schema}.{name}").fetchall()
             out[name] = [dict(zip(spec.names, r)) for r in rows]
         return out
     finally:
         con.close()
+
+
+def read_published(directory: Path) -> dict:
+    """Reads the public consumer views through a read-only DuckDB connection."""
+    return read_duckdb(directory, schema="published")

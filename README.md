@@ -30,9 +30,17 @@ Fuera del entorno fijado en `requirements.lock`, G2-15 falla y no se publica. Es
 
 ## Estado de verificación
 
-r3 no se ha ejecutado en Replit. Aquí (Python 3.13, sin duckdb/pyarrow) solo se
-probaron la lógica y el almacenamiento simulado. La evidencia anterior está en
-`docs/evidence/`. Adendas vigentes: v0.1.1 y v0.1.2.
+El baseline r3 se ejecutó con Python 3.12 y almacenamiento DuckDB/Parquet real.
+CIE-RA-002 implementa solo R01–R06; la suite completa pasó con 108 pruebas y las
+24 familias de aceptación quedaron cubiertas, incluidos los cinco escenarios
+fundacionales y una repetición de S00 en un proceso nuevo. Evidencia y matriz:
+`docs/evidence/RA-002-acceptance.md` y `docs/evidence/ra2/`. Adendas vigentes:
+v0.1.1 y v0.1.2.
+
+La revisión independiente RVS sigue pendiente. Esto no declara cierre ni
+certificación; RF-01 y RF-02 siguen abiertos. La publicación admite un solo
+escritor y no promete transacciones distribuidas ni durabilidad ante pérdida
+repentina de energía.
 
 ## Decisiones
 
@@ -52,7 +60,7 @@ El resto sigue como propuesta.
 
 ## Limitaciones
 
-- El lock fija versiones, no hashes de artefactos; AC-01 queda pendiente de verificar en r3.
+- El lock fija versiones, no hashes de artefactos; AC-01 sigue pendiente.
 - G1-18 detecta campos privados por nombre, no por contenido.
 - Sin abandono ni reactivación; una línea por pedido.
 - Reproducibilidad entre plataformas no probada.

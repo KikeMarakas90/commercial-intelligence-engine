@@ -1,0 +1,63 @@
+{
+  "calendar": {
+    "end_date": "2025-12-31",
+    "frequency": "daily",
+    "start_date": "2023-01-01"
+  },
+  "commercial": {
+    "cost_ratio_max": 0.75,
+    "cost_ratio_min": 0.5,
+    "currency_code": "USD",
+    "mean_order_units": 10.0,
+    "price_max": 150.0,
+    "price_min": 20.0,
+    "uom_code": "EA",
+    "weekly_purchase_probability": 0.25
+  },
+  "engine_version": "0.1.0",
+  "execution": {
+    "mode": "synthetic",
+    "scenario_id": "S00",
+    "seed": 42
+  },
+  "generative": {
+    "cost_noise_sigma": 0.02,
+    "demand_weight_sigma": 0.5,
+    "initial_customer_share": 1.0,
+    "order_size_gamma_shape": 8.0,
+    "preference_sigma": 0.5,
+    "price_noise_sigma": 0.03,
+    "propensity_gamma_shape": 4.0,
+    "segments": 3
+  },
+  "population": {
+    "categories": 3,
+    "channels": 2,
+    "customers": 500,
+    "products": 30,
+    "regions": 3
+  },
+  "scenario": {
+    "description": "No interventions.",
+    "expected_phenomena": [],
+    "interventions": [],
+    "name": "Stable Baseline",
+    "scenario_id": "S00",
+    "scenario_version": "0.1.0"
+  },
+  "seasonality": {
+    "annual_amplitude": 0.15,
+    "enabled": true
+  },
+  "specification_version": "0.1.0",
+  "storage": {
+    "database": "duckdb",
+    "format": "parquet",
+    "preserve_last_valid_release": true
+  },
+  "validation": {
+    "enforce_referential_integrity": true,
+    "require_reproducibility": true,
+    "strict_schema": true
+  }
+}

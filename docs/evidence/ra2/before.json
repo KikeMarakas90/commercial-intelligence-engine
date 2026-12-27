@@ -1,0 +1,24 @@
+{
+  "F01_publish_with_missing_parquet": {
+    "returned": "release REL-342208f7-69df-4b7e-b9c8-c226329f0e2e",
+    "pointer_created": true
+  },
+  "F02_empty_check_map": {
+    "returned": "PASS"
+  },
+  "F02_partial_check_map": {
+    "returned": "PASS"
+  },
+  "F02_publish_with_missing_gate": {
+    "raised": "KeyError",
+    "message": "'G1'"
+  },
+  "F03_reverify_with_missing_parquet": {
+    "raised": "FileNotFoundError",
+    "message": "/tmp/tmpj_flc12a/data/staging/RUN-d2e9cb94-b09a-4fa4-b334-efa6f78fafd0/dim_product.parquet",
+    "stored_validation_afterwards": {
+      "G1": "PASS",
+      "G2": "PASS"
+    }
+  }
+}

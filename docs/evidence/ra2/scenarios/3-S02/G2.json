@@ -1,0 +1,177 @@
+{
+  "binding": {
+    "canonicalization_version": "0.1.0",
+    "completed_at": "2026-12-27T08:09:55.849617+00:00",
+    "config_hash": "08644a23aa1ae4d5ec477e5acf5e3497a6beb78080a940f642defa089983e26e",
+    "dataset_hash": "a6fa5a05f504a7b022305777da244bdd7e0c9e464012f6ad61a3000a3122df4d",
+    "dataset_id": "DS-a6fa5a05f504a7b022305777da244bdd7e0c9e464012f6ad61a3000a3122df4d",
+    "dependency_lock_hash": "8513b0ff1ee8507dc1825828e8055a6f4048e7af0a51507d2a9d83321f23e296",
+    "engine_version": "0.1.0",
+    "ground_truth_hash": "234d8eacc5b18e5b99d4392025b29ab1a1eea9124dfabeade05feab8df368ad8",
+    "manifest_version": "0.1.0",
+    "row_counts": {
+      "dim_category": 3,
+      "dim_channel": 2,
+      "dim_customer": 500,
+      "dim_dataset": 1,
+      "dim_date": 1096,
+      "dim_product": 30,
+      "dim_region": 3,
+      "fact_transactions": 19544
+    },
+    "run_id": "RUN-380b761c-9aa4-442e-84a0-a861cdb58735",
+    "table_hashes": {
+      "dim_category": "559fbcef80330a21be22f653a113fc0bd0c772fa92808f3d37944d6da8842d00",
+      "dim_channel": "f08b59ddbe63ae04353668b0aa22d8109448b0f50d8cd489f16b667249426556",
+      "dim_customer": "2c41d8fc314b4cfc38ffa3e5653c0a52c7f3ca6570ef49ac8899fc13c7114a13",
+      "dim_dataset": "f5524fcb06a331b00302bdd62476d763367ec5c2721979d1d3569ddd14a2bab9",
+      "dim_date": "3639a47eeff241e0dda1633dbbe7e09c9a8ac748588440dbd81aec7f56dae9f8",
+      "dim_product": "2bf7668d16cc5dfe069cffa68f10e9b9efb0592213586b03be000adf86d17312",
+      "dim_region": "2fdf3980553ae7eb01c85fdeb5d7f8a71bb6d753034df522b4fbd8c2979d6ff4",
+      "fact_transactions": "cad1e7f57ecb5e4170ca371bc839b6e37f179bfa33694a34dad5c7742073bf84"
+    }
+  },
+  "checks": {
+    "G2-01": {
+      "check_id": "G2-01",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-02": {
+      "check_id": "G2-02",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-03": {
+      "check_id": "G2-03",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-04": {
+      "check_id": "G2-04",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-05": {
+      "check_id": "G2-05",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-06": {
+      "check_id": "G2-06",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-07": {
+      "check_id": "G2-07",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-08": {
+      "check_id": "G2-08",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-09": {
+      "check_id": "G2-09",
+      "detail": "",
+      "evidence_type": "CONTROLLED_FIXTURE",
+      "fixture_version": "0.2.0",
+      "status": "PASS",
+      "verification_scope": "ENGINE_PROPERTY",
+      "violations": 0
+    },
+    "G2-10": {
+      "check_id": "G2-10",
+      "detail": "",
+      "evidence_type": "ARTIFACT_INSPECTION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-11": {
+      "check_id": "G2-11",
+      "detail": "",
+      "evidence_type": "CONTROLLED_FIXTURE",
+      "fixture_version": "0.2.0",
+      "status": "PASS",
+      "verification_scope": "ENGINE_PROPERTY",
+      "violations": 0
+    },
+    "G2-12": {
+      "check_id": "G2-12",
+      "detail": "13981 pre-intervention rows compared, onset 2025-01-01",
+      "evidence_type": "FIXTURE_AND_FULL_SCALE_BASELINE",
+      "fixture_version": "0.2.0",
+      "status": "PASS",
+      "verification_scope": "COMPOSITE",
+      "violations": 0
+    },
+    "G2-13": {
+      "check_id": "G2-13",
+      "detail": "13981 pre-intervention rows compared, onset 2025-01-01",
+      "evidence_type": "FIXTURE_AND_FULL_SCALE_BASELINE",
+      "fixture_version": "0.2.0",
+      "status": "PASS",
+      "verification_scope": "COMPOSITE",
+      "violations": 0
+    },
+    "G2-14": {
+      "check_id": "G2-14",
+      "detail": "",
+      "evidence_type": "ARTIFACT_INSPECTION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-15": {
+      "check_id": "G2-15",
+      "detail": "",
+      "evidence_type": "ARTIFACT_INSPECTION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    }
+  },
+  "executed_at": "2026-12-27T08:09:55.868021+00:00",
+  "gate": "G2",
+  "report_format_version": "1.0",
+  "run_id": "RUN-380b761c-9aa4-442e-84a0-a861cdb58735",
+  "status": "PASS",
+  "verification_attempt_id": "479e2ee1-2390-41d7-baa6-ab173e5d5c5b"
+}

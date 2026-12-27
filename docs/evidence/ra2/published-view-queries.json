@@ -1,0 +1,92 @@
+[
+  {
+    "run": "1-S00",
+    "published_view_hashes_equal_manifest": true,
+    "row_counts": {
+      "fact_transactions": 20785,
+      "dim_product": 30,
+      "dim_customer": 500,
+      "dim_date": 1096,
+      "dim_region": 3,
+      "dim_channel": 2,
+      "dim_category": 3,
+      "dim_dataset": 1
+    },
+    "database_bytes_unchanged_by_query": true
+  },
+  {
+    "run": "2-S01",
+    "published_view_hashes_equal_manifest": true,
+    "row_counts": {
+      "fact_transactions": 20785,
+      "dim_product": 30,
+      "dim_customer": 500,
+      "dim_date": 1096,
+      "dim_region": 3,
+      "dim_channel": 2,
+      "dim_category": 3,
+      "dim_dataset": 1
+    },
+    "database_bytes_unchanged_by_query": true
+  },
+  {
+    "run": "3-S02",
+    "published_view_hashes_equal_manifest": true,
+    "row_counts": {
+      "fact_transactions": 19544,
+      "dim_product": 30,
+      "dim_customer": 500,
+      "dim_date": 1096,
+      "dim_region": 3,
+      "dim_channel": 2,
+      "dim_category": 3,
+      "dim_dataset": 1
+    },
+    "database_bytes_unchanged_by_query": true
+  },
+  {
+    "run": "4-S03",
+    "published_view_hashes_equal_manifest": true,
+    "row_counts": {
+      "fact_transactions": 20785,
+      "dim_product": 30,
+      "dim_customer": 500,
+      "dim_date": 1096,
+      "dim_region": 3,
+      "dim_channel": 2,
+      "dim_category": 3,
+      "dim_dataset": 1
+    },
+    "database_bytes_unchanged_by_query": true
+  },
+  {
+    "run": "5-S08-A",
+    "published_view_hashes_equal_manifest": true,
+    "row_counts": {
+      "fact_transactions": 21437,
+      "dim_product": 30,
+      "dim_customer": 500,
+      "dim_date": 1096,
+      "dim_region": 3,
+      "dim_channel": 2,
+      "dim_category": 3,
+      "dim_dataset": 1
+    },
+    "database_bytes_unchanged_by_query": true
+  },
+  {
+    "run": "6-S00",
+    "published_view_hashes_equal_manifest": true,
+    "row_counts": {
+      "fact_transactions": 20785,
+      "dim_product": 30,
+      "dim_customer": 500,
+      "dim_date": 1096,
+      "dim_region": 3,
+      "dim_channel": 2,
+      "dim_category": 3,
+      "dim_dataset": 1
+    },
+    "database_bytes_unchanged_by_query": true
+  }
+]

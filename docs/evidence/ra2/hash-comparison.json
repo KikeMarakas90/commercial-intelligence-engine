@@ -1,0 +1,284 @@
+[
+  {
+    "run": "1-S00",
+    "run_id": "RUN-27a809c5-8dea-4327-bbfe-ec6ec4eb8282",
+    "after": {
+      "dataset_id": "DS-c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+      "dataset_hash": "c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+      "table_hashes": {
+        "dim_category": "559fbcef80330a21be22f653a113fc0bd0c772fa92808f3d37944d6da8842d00",
+        "dim_channel": "f08b59ddbe63ae04353668b0aa22d8109448b0f50d8cd489f16b667249426556",
+        "dim_customer": "2c41d8fc314b4cfc38ffa3e5653c0a52c7f3ca6570ef49ac8899fc13c7114a13",
+        "dim_dataset": "f5524fcb06a331b00302bdd62476d763367ec5c2721979d1d3569ddd14a2bab9",
+        "dim_date": "3639a47eeff241e0dda1633dbbe7e09c9a8ac748588440dbd81aec7f56dae9f8",
+        "dim_product": "2bf7668d16cc5dfe069cffa68f10e9b9efb0592213586b03be000adf86d17312",
+        "dim_region": "2fdf3980553ae7eb01c85fdeb5d7f8a71bb6d753034df522b4fbd8c2979d6ff4",
+        "fact_transactions": "e5c1f05dad88d4fdd038c9ef345cb13dbb14c795fc5bb124b4743bb5dfd67559"
+      },
+      "row_counts": {
+        "dim_category": 3,
+        "dim_channel": 2,
+        "dim_customer": 500,
+        "dim_dataset": 1,
+        "dim_date": 1096,
+        "dim_product": 30,
+        "dim_region": 3,
+        "fact_transactions": 20785
+      },
+      "config_hash": "e6b026105c892fc1c95f651bc2b7aa0652652d40d6e4da470d1b427992837db9",
+      "ground_truth_hash": "444e288e08d5a18466cf3510cca77e435460e9e26c26a0750d49f392329af846"
+    },
+    "equals_retained_r3_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "equals_prechange_replit_baseline": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "checks_passed": 35
+  },
+  {
+    "run": "2-S01",
+    "run_id": "RUN-c12449ac-a00b-4de3-a658-13bec37cd3f3",
+    "after": {
+      "dataset_id": "DS-7951f81b7c41351b897928f73204d18f8e88d508e7c77bbbddf10196c1f0a7bc",
+      "dataset_hash": "7951f81b7c41351b897928f73204d18f8e88d508e7c77bbbddf10196c1f0a7bc",
+      "table_hashes": {
+        "dim_category": "559fbcef80330a21be22f653a113fc0bd0c772fa92808f3d37944d6da8842d00",
+        "dim_channel": "f08b59ddbe63ae04353668b0aa22d8109448b0f50d8cd489f16b667249426556",
+        "dim_customer": "2c41d8fc314b4cfc38ffa3e5653c0a52c7f3ca6570ef49ac8899fc13c7114a13",
+        "dim_dataset": "f5524fcb06a331b00302bdd62476d763367ec5c2721979d1d3569ddd14a2bab9",
+        "dim_date": "3639a47eeff241e0dda1633dbbe7e09c9a8ac748588440dbd81aec7f56dae9f8",
+        "dim_product": "2bf7668d16cc5dfe069cffa68f10e9b9efb0592213586b03be000adf86d17312",
+        "dim_region": "2fdf3980553ae7eb01c85fdeb5d7f8a71bb6d753034df522b4fbd8c2979d6ff4",
+        "fact_transactions": "fbae4007275ee68da39246a2da685d7f23ea254d46fb108be7502894f82efa17"
+      },
+      "row_counts": {
+        "dim_category": 3,
+        "dim_channel": 2,
+        "dim_customer": 500,
+        "dim_dataset": 1,
+        "dim_date": 1096,
+        "dim_product": 30,
+        "dim_region": 3,
+        "fact_transactions": 20785
+      },
+      "config_hash": "5b1cbf92345229755e5ec979b61f8c99b536c4f4053ba5e30b40eb79a2563f1a",
+      "ground_truth_hash": "dcfc39b971121dd9330c3940f6e8dc2842a5432e5626362f06b3ec0acd014935"
+    },
+    "equals_retained_r3_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "equals_prechange_replit_baseline": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "checks_passed": 35
+  },
+  {
+    "run": "3-S02",
+    "run_id": "RUN-380b761c-9aa4-442e-84a0-a861cdb58735",
+    "after": {
+      "dataset_id": "DS-a6fa5a05f504a7b022305777da244bdd7e0c9e464012f6ad61a3000a3122df4d",
+      "dataset_hash": "a6fa5a05f504a7b022305777da244bdd7e0c9e464012f6ad61a3000a3122df4d",
+      "table_hashes": {
+        "dim_category": "559fbcef80330a21be22f653a113fc0bd0c772fa92808f3d37944d6da8842d00",
+        "dim_channel": "f08b59ddbe63ae04353668b0aa22d8109448b0f50d8cd489f16b667249426556",
+        "dim_customer": "2c41d8fc314b4cfc38ffa3e5653c0a52c7f3ca6570ef49ac8899fc13c7114a13",
+        "dim_dataset": "f5524fcb06a331b00302bdd62476d763367ec5c2721979d1d3569ddd14a2bab9",
+        "dim_date": "3639a47eeff241e0dda1633dbbe7e09c9a8ac748588440dbd81aec7f56dae9f8",
+        "dim_product": "2bf7668d16cc5dfe069cffa68f10e9b9efb0592213586b03be000adf86d17312",
+        "dim_region": "2fdf3980553ae7eb01c85fdeb5d7f8a71bb6d753034df522b4fbd8c2979d6ff4",
+        "fact_transactions": "cad1e7f57ecb5e4170ca371bc839b6e37f179bfa33694a34dad5c7742073bf84"
+      },
+      "row_counts": {
+        "dim_category": 3,
+        "dim_channel": 2,
+        "dim_customer": 500,
+        "dim_dataset": 1,
+        "dim_date": 1096,
+        "dim_product": 30,
+        "dim_region": 3,
+        "fact_transactions": 19544
+      },
+      "config_hash": "08644a23aa1ae4d5ec477e5acf5e3497a6beb78080a940f642defa089983e26e",
+      "ground_truth_hash": "234d8eacc5b18e5b99d4392025b29ab1a1eea9124dfabeade05feab8df368ad8"
+    },
+    "equals_retained_r3_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "equals_prechange_replit_baseline": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "checks_passed": 35
+  },
+  {
+    "run": "4-S03",
+    "run_id": "RUN-cf9c37d8-1127-4c52-bfd2-ba520bfd63a1",
+    "after": {
+      "dataset_id": "DS-805497c7248919712176ca9a28604bad9bb85e4f2573e85b2eeb95580c86cd3d",
+      "dataset_hash": "805497c7248919712176ca9a28604bad9bb85e4f2573e85b2eeb95580c86cd3d",
+      "table_hashes": {
+        "dim_category": "559fbcef80330a21be22f653a113fc0bd0c772fa92808f3d37944d6da8842d00",
+        "dim_channel": "f08b59ddbe63ae04353668b0aa22d8109448b0f50d8cd489f16b667249426556",
+        "dim_customer": "2c41d8fc314b4cfc38ffa3e5653c0a52c7f3ca6570ef49ac8899fc13c7114a13",
+        "dim_dataset": "f5524fcb06a331b00302bdd62476d763367ec5c2721979d1d3569ddd14a2bab9",
+        "dim_date": "3639a47eeff241e0dda1633dbbe7e09c9a8ac748588440dbd81aec7f56dae9f8",
+        "dim_product": "2bf7668d16cc5dfe069cffa68f10e9b9efb0592213586b03be000adf86d17312",
+        "dim_region": "2fdf3980553ae7eb01c85fdeb5d7f8a71bb6d753034df522b4fbd8c2979d6ff4",
+        "fact_transactions": "dd586a860891121077f732e37bcc58f878e8a672919342463c40b1170df27390"
+      },
+      "row_counts": {
+        "dim_category": 3,
+        "dim_channel": 2,
+        "dim_customer": 500,
+        "dim_dataset": 1,
+        "dim_date": 1096,
+        "dim_product": 30,
+        "dim_region": 3,
+        "fact_transactions": 20785
+      },
+      "config_hash": "f5b26ffad63e6669a1a0bc49e0e11c53fc4550a41eb01f27c419cfda8c95130f",
+      "ground_truth_hash": "1d7d595aa14b15976a9a9466955783125945b3eda0891bbd1a66aa1e3ebb108e"
+    },
+    "equals_retained_r3_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "equals_prechange_replit_baseline": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "checks_passed": 35
+  },
+  {
+    "run": "5-S08-A",
+    "run_id": "RUN-81bbfc5a-6476-4535-9be1-d1167a13bbdf",
+    "after": {
+      "dataset_id": "DS-4f52454eee6691fcc8d740771c145ea5d2dfd54576ea49a654216c4381614e33",
+      "dataset_hash": "4f52454eee6691fcc8d740771c145ea5d2dfd54576ea49a654216c4381614e33",
+      "table_hashes": {
+        "dim_category": "559fbcef80330a21be22f653a113fc0bd0c772fa92808f3d37944d6da8842d00",
+        "dim_channel": "f08b59ddbe63ae04353668b0aa22d8109448b0f50d8cd489f16b667249426556",
+        "dim_customer": "2c41d8fc314b4cfc38ffa3e5653c0a52c7f3ca6570ef49ac8899fc13c7114a13",
+        "dim_dataset": "f5524fcb06a331b00302bdd62476d763367ec5c2721979d1d3569ddd14a2bab9",
+        "dim_date": "3639a47eeff241e0dda1633dbbe7e09c9a8ac748588440dbd81aec7f56dae9f8",
+        "dim_product": "2bf7668d16cc5dfe069cffa68f10e9b9efb0592213586b03be000adf86d17312",
+        "dim_region": "2fdf3980553ae7eb01c85fdeb5d7f8a71bb6d753034df522b4fbd8c2979d6ff4",
+        "fact_transactions": "0fd183013761830d6d6a613374ef07140b705738774fe660f3ad91bbb4923cf2"
+      },
+      "row_counts": {
+        "dim_category": 3,
+        "dim_channel": 2,
+        "dim_customer": 500,
+        "dim_dataset": 1,
+        "dim_date": 1096,
+        "dim_product": 30,
+        "dim_region": 3,
+        "fact_transactions": 21437
+      },
+      "config_hash": "142fc13f435b9d6f66c561a705a13502975a3bca9d1a569ba3003a145ff7a789",
+      "ground_truth_hash": "783cd6454df9d259bf45b6a16cb12d32a1ac3f41b113e01ea055a46396c2c949"
+    },
+    "equals_retained_r3_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "equals_prechange_replit_baseline": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "checks_passed": 35
+  },
+  {
+    "run": "6-S00",
+    "run_id": "RUN-63c776d2-8e51-413d-9868-fe8724c5bde1",
+    "after": {
+      "dataset_id": "DS-c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+      "dataset_hash": "c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+      "table_hashes": {
+        "dim_category": "559fbcef80330a21be22f653a113fc0bd0c772fa92808f3d37944d6da8842d00",
+        "dim_channel": "f08b59ddbe63ae04353668b0aa22d8109448b0f50d8cd489f16b667249426556",
+        "dim_customer": "2c41d8fc314b4cfc38ffa3e5653c0a52c7f3ca6570ef49ac8899fc13c7114a13",
+        "dim_dataset": "f5524fcb06a331b00302bdd62476d763367ec5c2721979d1d3569ddd14a2bab9",
+        "dim_date": "3639a47eeff241e0dda1633dbbe7e09c9a8ac748588440dbd81aec7f56dae9f8",
+        "dim_product": "2bf7668d16cc5dfe069cffa68f10e9b9efb0592213586b03be000adf86d17312",
+        "dim_region": "2fdf3980553ae7eb01c85fdeb5d7f8a71bb6d753034df522b4fbd8c2979d6ff4",
+        "fact_transactions": "e5c1f05dad88d4fdd038c9ef345cb13dbb14c795fc5bb124b4743bb5dfd67559"
+      },
+      "row_counts": {
+        "dim_category": 3,
+        "dim_channel": 2,
+        "dim_customer": 500,
+        "dim_dataset": 1,
+        "dim_date": 1096,
+        "dim_product": 30,
+        "dim_region": 3,
+        "fact_transactions": 20785
+      },
+      "config_hash": "e6b026105c892fc1c95f651bc2b7aa0652652d40d6e4da470d1b427992837db9",
+      "ground_truth_hash": "444e288e08d5a18466cf3510cca77e435460e9e26c26a0750d49f392329af846"
+    },
+    "equals_retained_r3_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "equals_prechange_replit_baseline": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "checks_passed": 35
+  }
+]

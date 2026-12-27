@@ -1,0 +1,1965 @@
+diff --git a/README.md b/README.md
+index f3f0394..8f30e96 100644
+--- a/README.md
++++ b/README.md
+@@ -30,9 +30,17 @@ Fuera del entorno fijado en `requirements.lock`, G2-15 falla y no se publica. Es
+ 
+ ## Estado de verificación
+ 
+-r3 no se ha ejecutado en Replit. Aquí (Python 3.13, sin duckdb/pyarrow) solo se
+-probaron la lógica y el almacenamiento simulado. La evidencia anterior está en
+-`docs/evidence/`. Adendas vigentes: v0.1.1 y v0.1.2.
++El baseline r3 se ejecutó con Python 3.12 y almacenamiento DuckDB/Parquet real.
++CIE-RA-002 implementa solo R01–R06; la suite completa pasó con 108 pruebas y las
++24 familias de aceptación quedaron cubiertas, incluidos los cinco escenarios
++fundacionales y una repetición de S00 en un proceso nuevo. Evidencia y matriz:
++`docs/evidence/RA-002-acceptance.md` y `docs/evidence/ra2/`. Adendas vigentes:
++v0.1.1 y v0.1.2.
++
++La revisión independiente RVS sigue pendiente. Esto no declara cierre ni
++certificación; RF-01 y RF-02 siguen abiertos. La publicación admite un solo
++escritor y no promete transacciones distribuidas ni durabilidad ante pérdida
++repentina de energía.
+ 
+ ## Decisiones
+ 
+@@ -52,7 +60,7 @@ El resto sigue como propuesta.
+ 
+ ## Limitaciones
+ 
+-- El lock fija versiones, no hashes de artefactos; AC-01 queda pendiente de verificar en r3.
++- El lock fija versiones, no hashes de artefactos; AC-01 sigue pendiente.
+ - G1-18 detecta campos privados por nombre, no por contenido.
+ - Sin abandono ni reactivación; una línea por pedido.
+ - Reproducibilidad entre plataformas no probada.
+diff --git a/src/cie/__main__.py b/src/cie/__main__.py
+index 4098347..f74b057 100644
+--- a/src/cie/__main__.py
++++ b/src/cie/__main__.py
+@@ -1,54 +1,164 @@
+-"""CLI. Exit codes: 0 gates PASS, 1 FAIL, 2 incomplete, 3 usage/configuration error."""
++"""CLI. Exit codes: 0 success, 1 failure, 2 incomplete, 3 usage/configuration."""
+ import argparse
+ import json
+ import sys
+ 
+ from . import config
+-from .orchestration.pipeline import FoundationPipeline
++from .orchestration import publication
++from .orchestration.pipeline import (
++    EvidenceError, FoundationPipeline, strict_json_loads, validate_persisted_evidence,
++    validate_release_pointer,
++)
+ 
+ 
+-def _exit_code(manifest: dict) -> int:
+-    states = {manifest["validation"]["G1"], manifest["validation"]["G2"]}
+-    return 1 if "FAIL" in states else 2 if "NOT_EXECUTED" in states else 0
++class UsageError(ValueError):
++    pass
+ 
+ 
+-def _summary(pipe, run_id: str) -> int:
+-    m = pipe.load(run_id)[0]
+-    print(json.dumps({
+-        "run_id": run_id, "scenario_id": m["scenario_id"], "seed": m["seed"],
+-        "dataset_id": m["dataset_id"], "transactions": m["row_counts"]["fact_transactions"],
+-        "storage_backend": m["storage_backend"], "G1": m["validation"]["G1"],
+-        "G2": m["validation"]["G2"], "publication_status": m["publication_status"]}, indent=2))
+-    return _exit_code(m)
++class CIEArgumentParser(argparse.ArgumentParser):
++    def error(self, message):
++        raise UsageError(message)
++
++
++def _exit_code(manifest: dict, command: str, current_release: dict | None = None) -> int:
++    validation = manifest.get("validation")
++    if not isinstance(validation, dict) or any(g not in validation for g in ("G1", "G2")):
++        return 2
++    states = {validation["G1"], validation["G2"]}
++    if "FAIL" in states:
++        return 1
++    if states != {"PASS"}:
++        return 2
++    verification = manifest.get("verification")
++    if not isinstance(verification, dict) or verification.get("status") != "COMPLETE":
++        return 2
++    if command == "verify":
++        return 0
++    if command == "run":
++        committed = (
++            manifest.get("publication_status") == "PUBLISHED"
++            and manifest.get("publication_outcome") == "COMMITTED"
++            and manifest.get("release_id")
++            and isinstance(current_release, dict)
++            and current_release.get("run_id") == manifest.get("run_id")
++            and current_release.get("release_id") == manifest.get("release_id")
++        )
++        if committed:
++            return 0
++        failure = manifest.get("publication_failure") or {}
++        if failure.get("reason_code") == "POSTCOMMIT_BOOKKEEPING":
++            return 2
++        return 1 if manifest.get("publication_outcome") == "REJECTED" else 2
++    return 0
++
++
++def _summary(pipe, run_id: str, command: str) -> int:
++    manifest = pipe.load(run_id)[0]
++    pointer_path = pipe.root / "data" / "published" / "current_release.json"
++    pointer = None
++    if command == "run" and pointer_path.is_file():
++        pointer = strict_json_loads(pointer_path.read_bytes(), str(pointer_path))
++        if isinstance(pointer, dict) and pointer.get("run_id") == run_id:
++            pointer = validate_release_pointer(pipe.root, pointer)
++    outcome = {
++        "result": "PASS" if _exit_code(manifest, command, pointer) == 0 else
++                  "FAIL" if _exit_code(manifest, command, pointer) == 1 else "INCOMPLETE",
++        "command": command,
++        "run_id": run_id,
++        "scenario_id": manifest.get("scenario_id"),
++        "seed": manifest.get("seed"),
++        "dataset_id": manifest.get("dataset_id"),
++        "transactions": manifest.get("row_counts", {}).get("fact_transactions"),
++        "storage_backend": manifest.get("storage_backend"),
++        "G1": manifest.get("validation", {}).get("G1"),
++        "G2": manifest.get("validation", {}).get("G2"),
++        "verification": manifest.get("verification", {}).get("status"),
++        "publication_status": manifest.get("publication_status"),
++        "publication_outcome": manifest.get("publication_outcome"),
++    }
++    if manifest.get("verification", {}).get("failure"):
++        outcome["failure"] = manifest["verification"]["failure"]
++    if manifest.get("publication_failure"):
++        outcome["publication_failure"] = manifest["publication_failure"]
++    print(json.dumps(outcome, indent=2, ensure_ascii=False))
++    return _exit_code(manifest, command, pointer)
++
++
++def _error(exc: Exception, *, run_id: str | None = None) -> dict:
++    return {
++        "result": "FAIL" if getattr(exc, "code", "") not in ("INCOMPLETE",) else "INCOMPLETE",
++        "run_id": run_id or getattr(exc, "run_id", None),
++        "reason_code": getattr(exc, "code", "RUNTIME"),
++        "stage": getattr(exc, "stage", "CLI"),
++        "detail": getattr(exc, "reason", str(exc)),
++        "committed": bool(getattr(exc, "committed", False)),
++        "release_id": getattr(exc, "release_id", None),
++    }
+ 
+ 
+ def main(argv=None) -> int:
+-    parser = argparse.ArgumentParser(prog="cie")
++    parser = CIEArgumentParser(prog="cie")
+     parser.add_argument("--root", default=None, help="output root (default: project)")
+-    sub = parser.add_subparsers(dest="command", required=True)
++    sub = parser.add_subparsers(dest="command", required=True, parser_class=CIEArgumentParser)
+     run = sub.add_parser("run")
+     run.add_argument("--scenario", default="S00")
+     run.add_argument("--seed", type=int, default=None)
+     for name in ("inspect", "verify"):
+         sub.add_parser(name).add_argument("--run-id", required=True)
+     sub.add_parser("releases")
+-    args = parser.parse_args(argv)
++    try:
++        args = parser.parse_args(argv)
++    except UsageError as exc:
++        print(json.dumps({"result": "FAIL", "reason_code": "USAGE", "detail": str(exc)}), file=sys.stderr)
++        return 3
++
+     pipe = FoundationPipeline(args.root) if args.root else FoundationPipeline()
+     try:
+         if args.command == "run":
+-            return _summary(pipe, pipe.run(args.scenario, args.seed))
++            run_id = pipe.run(args.scenario, args.seed)
++            return _summary(pipe, run_id, "run")
+         if args.command == "verify":
+             pipe.verify(args.run_id)
+-            return _summary(pipe, args.run_id)
++            return _summary(pipe, args.run_id, "verify")
+         if args.command == "inspect":
+-            print(json.dumps(pipe.load(args.run_id)[0], indent=2))
++            manifest = pipe.load(args.run_id)[0]
++            print(json.dumps(manifest, indent=2, ensure_ascii=False))
++            states = {manifest["validation"]["G1"], manifest["validation"]["G2"]}
++            if "FAIL" in states:
++                return 1
++            if manifest.get("verification", {}).get("status") != "COMPLETE" or states != {"PASS"}:
++                return 2
++            validate_persisted_evidence(pipe.root, args.run_id, pipe.config_dir)
+             return 0
+         pointer = pipe.root / "data" / "published" / "current_release.json"
+-        print(pointer.read_text() if pointer.is_file() else "No published releases.")
++        if not pointer.is_file():
++            print("No published releases.")
++            return 0
++        text = pointer.read_text(encoding="utf-8")
++        release = strict_json_loads(text, str(pointer))
++        print(text)
++        if isinstance(release, dict) and "verification_attempt_id" not in release:
++            print(json.dumps({"result": "INCOMPLETE", "reason_code": "LEGACY_UNBOUND",
++                              "detail": "release predates evidence binding; lineage not verified"}),
++                  file=sys.stderr)
++            return 2
++        validate_release_pointer(pipe.root, release)
+         return 0
+     except config.ConfigError as exc:
+-        print(json.dumps({"error": "CONFIGURATION", "detail": str(exc)}), file=sys.stderr)
++        print(json.dumps({"result": "FAIL", "reason_code": "CONFIGURATION", "detail": str(exc)}),
++              file=sys.stderr)
+         return 3
++    except (EvidenceError, publication.PublicationError) as exc:
++        print(json.dumps(_error(exc), ensure_ascii=False), file=sys.stderr)
++        if getattr(exc, "committed", False) or getattr(exc, "code", "") == "INCOMPLETE":
++            return 2
++        return 1
++    except (OSError, ValueError) as exc:
++        print(json.dumps(_error(exc), ensure_ascii=False), file=sys.stderr)
++        return 1
++    except Exception as exc:
++        print(json.dumps(_error(exc), ensure_ascii=False), file=sys.stderr)
++        return 2
+ 
+ 
+ if __name__ == "__main__":
+diff --git a/src/cie/orchestration/pipeline.py b/src/cie/orchestration/pipeline.py
+index 6db1026..b771d12 100644
+--- a/src/cie/orchestration/pipeline.py
++++ b/src/cie/orchestration/pipeline.py
+@@ -1,11 +1,15 @@
+ """Foundation pipeline, steps P01-P10."""
+ import datetime as dt
++import hashlib
+ import json
++import os
+ import platform
++import re
+ import subprocess
+ import uuid
+ from importlib import metadata
+ from pathlib import Path
++from tempfile import NamedTemporaryFile
+ 
+ from .. import __version__, config
+ from ..contracts import TABLES
+@@ -17,6 +21,10 @@ from ..validation import foundation
+ from . import publication
+ 
+ PROJECT_ROOT = Path(__file__).resolve().parents[3]
++EVIDENCE_BINDING_VERSION = "1.0"
++REPORT_FORMAT_VERSION = "1.0"
++_RUN_ID = re.compile(r"^RUN-[0-9a-fA-F-]{36}$")
++_SHA256 = re.compile(r"^[0-9a-f]{64}$")
+ 
+ 
+ def now() -> str:
+@@ -25,7 +33,305 @@ def now() -> str:
+ 
+ def write_json(path: Path, obj) -> None:
+     path.parent.mkdir(parents=True, exist_ok=True)
+-    path.write_text(json.dumps(obj, indent=2, sort_keys=True) + "\n", encoding="utf-8")
++    payload = (json.dumps(obj, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n")
++    temp_path = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
++    try:
++        with temp_path.open("w", encoding="utf-8", newline="\n") as stream:
++            stream.write(payload)
++            stream.flush()
++            os.fsync(stream.fileno())
++        os.replace(temp_path, path)
++    finally:
++        temp_path.unlink(missing_ok=True)
++
++
++def strict_json_loads(payload: str | bytes, source: str = "JSON"):
++    def no_duplicate_pairs(pairs):
++        out = {}
++        for key, value in pairs:
++            if key in out:
++                raise ValueError(f"{source}: duplicate JSON key {key!r}")
++            out[key] = value
++        return out
++
++    return json.loads(payload, object_pairs_hook=no_duplicate_pairs)
++
++
++class EvidenceError(RuntimeError):
++    def __init__(self, code: str, stage: str, reason: str):
++        super().__init__(reason)
++        self.code = code
++        self.stage = stage
++        self.reason = reason
++
++
++class VerificationError(EvidenceError):
++    pass
++
++
++class EvidenceWriteError(EvidenceError):
++    pass
++
++
++def _safe_run_id(run_id: str) -> bool:
++    return isinstance(run_id, str) and bool(_RUN_ID.fullmatch(run_id))
++
++
++def _required_hash(value) -> bool:
++    return isinstance(value, str) and bool(_SHA256.fullmatch(value))
++
++
++def _effective_lock(root: Path) -> Path:
++    root_lock = root / "requirements.lock"
++    return root_lock if root_lock.is_file() else PROJECT_ROOT / "requirements.lock"
++
++
++def _validate_manifest_shape(manifest: dict, requested_run_id: str, completed: bool = True) -> None:
++    required = {
++        "manifest_version", "run_id", "dataset_id", "engine_version", "scenario_id",
++        "scenario_version", "seed", "canonicalization_version", "config_hash",
++        "dataset_hash", "table_hashes", "ground_truth_hash", "dependency_lock_hash",
++        "row_counts", "runtime", "started_at", "completed_at", "validation",
++    }
++    if not isinstance(manifest, dict):
++        raise EvidenceError("EVIDENCE", "MANIFEST", "manifest must be a JSON object")
++    missing = sorted(required - set(manifest))
++    if missing:
++        raise EvidenceError("EVIDENCE", "MANIFEST", "manifest fields missing: " + ", ".join(missing))
++    if not _safe_run_id(requested_run_id) or manifest["run_id"] != requested_run_id:
++        raise EvidenceError("EVIDENCE", "MANIFEST", "run_id is unsafe or inconsistent")
++    if (not isinstance(manifest["dataset_id"], str)
++            or not re.fullmatch(r"DS-[0-9a-f]{64}", manifest["dataset_id"])
++            or manifest["dataset_id"] != "DS-" + str(manifest["dataset_hash"])):
++        raise EvidenceError("EVIDENCE", "MANIFEST", "dataset identity is malformed or inconsistent")
++    if manifest["manifest_version"] != "0.1.0":
++        raise EvidenceError("EVIDENCE", "MANIFEST", "unsupported manifest version")
++    if manifest["engine_version"] != __version__:
++        raise EvidenceError("EVIDENCE", "MANIFEST", "engine version does not match this foundation")
++    if manifest["canonicalization_version"] != hashing.CANON_VERSION:
++        raise EvidenceError("EVIDENCE", "MANIFEST", "canonicalization version mismatch")
++    for key in ("dataset_hash", "config_hash", "ground_truth_hash", "dependency_lock_hash"):
++        if not _required_hash(manifest[key]):
++            raise EvidenceError("EVIDENCE", "MANIFEST", f"{key} is missing or malformed")
++    if (not isinstance(manifest["table_hashes"], dict)
++            or set(manifest["table_hashes"]) != set(TABLES)
++            or any(not _required_hash(v) for v in manifest["table_hashes"].values())):
++        raise EvidenceError("EVIDENCE", "MANIFEST", "table hash registry is missing or malformed")
++    if (not isinstance(manifest["row_counts"], dict)
++            or set(manifest["row_counts"]) != set(TABLES)
++            or any(isinstance(v, bool) or not isinstance(v, int) or v < 0
++                   for v in manifest["row_counts"].values())):
++        raise EvidenceError("EVIDENCE", "MANIFEST", "row count registry is missing or malformed")
++    if not isinstance(manifest["validation"], dict) or any(
++            gate not in manifest["validation"] for gate in ("G1", "G2")):
++        raise EvidenceError("EVIDENCE", "MANIFEST", "G1/G2 validation summary is missing")
++    if not isinstance(manifest["runtime"], dict) or not manifest["runtime"].get("python_version"):
++        raise EvidenceError("EVIDENCE", "MANIFEST", "runtime evidence is missing")
++    if not completed:
++        return
++    if not isinstance(manifest["completed_at"], str) or not manifest["completed_at"]:
++        raise EvidenceError("EVIDENCE", "MANIFEST", "completed_at is missing")
++    try:
++        dt.datetime.fromisoformat(manifest["completed_at"])
++    except ValueError as exc:
++        raise EvidenceError("EVIDENCE", "MANIFEST", "completed_at is malformed") from exc
++
++
++def _identity_binding(manifest: dict) -> dict:
++    keys = (
++        "manifest_version", "run_id", "dataset_id", "dataset_hash", "table_hashes",
++        "row_counts", "config_hash", "ground_truth_hash", "dependency_lock_hash",
++        "engine_version", "canonicalization_version", "completed_at",
++    )
++    return {key: manifest[key] for key in keys}
++
++
++def _validate_candidate_identity(
++    root: Path, manifest: dict, config_dir: Path, staging: Path, assets: bool = True,
++) -> config.Resolved:
++    run_id = manifest["run_id"]
++    results = root / "experiments" / "results" / run_id
++    resolved_path = results / "resolved_config.json"
++    if not resolved_path.is_file():
++        raise EvidenceError("EVIDENCE", "CONFIG", "resolved configuration is missing")
++    try:
++        raw_config = strict_json_loads(resolved_path.read_bytes(), str(resolved_path))
++        cfg = config.build(raw_config)
++        resolved = cfg.model_dump(mode="json")
++        expected = config.resolve(config_dir, manifest["scenario_id"], manifest["seed"])
++    except Exception as exc:
++        raise EvidenceError("EVIDENCE", "CONFIG", f"resolved configuration is invalid: {exc}") from exc
++    if resolved != expected.model_dump(mode="json"):
++        raise EvidenceError("EVIDENCE", "CONFIG", "resolved configuration differs from current scenario config")
++    if hashing.sha256(hashing.canonical_json(resolved)) != manifest["config_hash"]:
++        raise EvidenceError("EVIDENCE", "CONFIG", "configuration hash mismatch")
++
++    truth_path = root / "experiments" / "ground_truth" / f"{run_id}.json"
++    if not truth_path.is_file():
++        raise EvidenceError("EVIDENCE", "GROUND_TRUTH", "run ground truth is missing")
++    try:
++        truth = strict_json_loads(truth_path.read_bytes(), str(truth_path))
++    except Exception as exc:
++        raise EvidenceError("EVIDENCE", "GROUND_TRUTH", f"run ground truth is malformed: {exc}") from exc
++    if hashing.sha256(hashing.canonical_json(truth)) != manifest["ground_truth_hash"]:
++        raise EvidenceError("EVIDENCE", "GROUND_TRUTH", "ground-truth fingerprint mismatch")
++
++    lock_path = _effective_lock(root)
++    if not lock_path.is_file():
++        raise EvidenceError("EVIDENCE", "DEPENDENCIES", "effective requirements.lock is missing")
++    if hashing.sha256(lock_path.read_bytes()) != manifest["dependency_lock_hash"]:
++        raise EvidenceError("EVIDENCE", "DEPENDENCIES", "effective requirements.lock hash mismatch")
++
++    if hashing.dataset_hash(manifest["table_hashes"]) != manifest["dataset_hash"]:
++        raise EvidenceError("EVIDENCE", "IDENTITY", "dataset hash differs from the table registry")
++    if not assets:
++        return cfg
++    try:
++        tables = foundation.load_candidate(staging, manifest["dataset_id"])
++        actual_hashes = hashing.table_hashes(tables)
++        actual_counts = {name: len(rows) for name, rows in tables.items()}
++    except Exception as exc:
++        raise EvidenceError("STORAGE", "CANONICAL", f"candidate canonical assets are unreadable: {exc}") from exc
++    if actual_hashes != manifest["table_hashes"]:
++        raise EvidenceError("STORAGE", "CANONICAL", "candidate table hashes differ from manifest")
++    if actual_counts != manifest["row_counts"]:
++        raise EvidenceError("STORAGE", "CANONICAL", "candidate row counts differ from manifest")
++    actual_dataset_hash = hashing.dataset_hash(actual_hashes)
++    if actual_dataset_hash != manifest["dataset_hash"]:
++        raise EvidenceError("STORAGE", "CANONICAL", "recomputed dataset hash differs from manifest")
++    return cfg
++
++
++def validate_persisted_evidence(
++    root: Path, run_id: str, config_dir: Path | None = None,
++) -> tuple[dict, config.Resolved, Path]:
++    """Load and verify fresh, bound gate evidence and its candidate identity."""
++    root = Path(root)
++    path = root / "experiments" / "manifests" / f"{run_id}.json"
++    if not _safe_run_id(run_id) or not path.is_file():
++        raise EvidenceError("EVIDENCE", "MANIFEST", "unknown or unsafe run_id")
++    try:
++        manifest = strict_json_loads(path.read_bytes(), str(path))
++    except Exception as exc:
++        raise EvidenceError("EVIDENCE", "MANIFEST", f"manifest is malformed: {exc}") from exc
++    _validate_manifest_shape(manifest, run_id)
++    if manifest.get("evidence_binding_version") != EVIDENCE_BINDING_VERSION:
++        raise EvidenceError("EVIDENCE", "BINDING", "legacy unbound evidence requires fresh verification")
++    verification = manifest.get("verification")
++    if (not isinstance(verification, dict)
++            or verification.get("status") != "COMPLETE"
++            or not _safe_run_id("RUN-" + str(verification.get("attempt_id", "")))
++            or not isinstance(verification.get("completed_at"), str)):
++        raise EvidenceError("EVIDENCE", "BINDING", "verification attempt is incomplete or malformed")
++    staging = root / "data" / "staging" / run_id
++    config_dir = Path(config_dir or PROJECT_ROOT / "config")
++    cfg = _validate_candidate_identity(root, manifest, config_dir, staging)
++    binding = _identity_binding(manifest)
++    fingerprints = verification.get("report_fingerprints")
++    report_paths = verification.get("report_paths")
++    if not isinstance(fingerprints, dict) or set(fingerprints) != {"G1", "G2"}:
++        raise EvidenceError("EVIDENCE", "REPORT", "gate report fingerprints are incomplete")
++    if not isinstance(report_paths, dict) or set(report_paths) != {"G1", "G2"}:
++        raise EvidenceError("EVIDENCE", "REPORT", "gate report paths are incomplete")
++    for gate in ("G1", "G2"):
++        expected_relative = f"verification_attempts/{verification['attempt_id']}/{gate}.json"
++        if report_paths[gate] != expected_relative:
++            raise EvidenceError("EVIDENCE", "REPORT", f"{gate} report path is unsafe or inconsistent")
++        report_path = root / "experiments" / "results" / run_id / expected_relative
++        if not report_path.is_file():
++            raise EvidenceError("EVIDENCE", "REPORT", f"{gate} report is missing")
++        raw = report_path.read_bytes()
++        if hashlib.sha256(raw).hexdigest() != fingerprints[gate]:
++            raise EvidenceError("EVIDENCE", "REPORT", f"{gate} report fingerprint mismatch")
++        latest_path = root / "experiments" / "results" / run_id / f"{gate}.json"
++        if not latest_path.is_file() or latest_path.read_bytes() != raw:
++            raise EvidenceError("EVIDENCE", "REPORT", f"{gate} latest report does not match its bound attempt")
++        try:
++            report = strict_json_loads(raw, str(report_path))
++        except Exception as exc:
++            raise EvidenceError("EVIDENCE", "REPORT", f"{gate} report is malformed: {exc}") from exc
++        if (not isinstance(report, dict)
++                or report.get("report_format_version") != REPORT_FORMAT_VERSION
++                or report.get("gate") != gate
++                or report.get("run_id") != run_id
++                or report.get("verification_attempt_id") != verification["attempt_id"]
++                or report.get("binding") != binding):
++            raise EvidenceError("EVIDENCE", "BINDING", f"{gate} report is unbound or stale")
++        try:
++            aggregate = foundation.validate_gate_checks(report.get("checks"), gate)
++        except foundation.GateRegistryError as exc:
++            raise EvidenceError("EVIDENCE", "GATE_REGISTRY", f"{gate} report rejected: {exc}") from exc
++        if report.get("status") != aggregate or manifest["validation"].get(gate) != aggregate:
++            raise EvidenceError("EVIDENCE", "REPORT", f"{gate} report and manifest summaries disagree")
++    storage_errors = foundation._storage_errors(staging, manifest)
++    if storage_errors:
++        raise EvidenceError("STORAGE", "CANDIDATE", "; ".join(storage_errors))
++    return manifest, cfg, staging
++
++
++def validate_release_pointer(
++    root: Path, pointer: dict, config_dir: Path | None = None,
++) -> dict:
++    """Read-only verification of the current pointer and its immutable evidence lineage."""
++    if not isinstance(pointer, dict):
++        raise EvidenceError("EVIDENCE", "POINTER", "release pointer must be an object")
++    run_id = pointer.get("run_id")
++    dataset_id = pointer.get("dataset_id")
++    if (not _safe_run_id(run_id) or not isinstance(dataset_id, str)
++            or not re.fullmatch(r"DS-[0-9a-f]{64}", dataset_id)
++            or pointer.get("validation_status") != "PASS"):
++        raise EvidenceError("EVIDENCE", "POINTER", "release pointer identity is malformed")
++    root = Path(root)
++    manifest_path = root / "experiments" / "manifests" / f"{run_id}.json"
++    try:
++        manifest = strict_json_loads(manifest_path.read_bytes(), str(manifest_path))
++    except Exception as exc:
++        raise EvidenceError("EVIDENCE", "MANIFEST", f"release manifest is missing or malformed: {exc}") from exc
++    # A later attempt may be failed or newer; the published proof is historical.
++    _validate_manifest_shape(manifest, run_id, completed=False)
++    if manifest.get("dataset_id") != dataset_id or pointer.get("dataset_hash") != manifest.get("dataset_hash"):
++        raise EvidenceError("EVIDENCE", "POINTER", "release pointer and manifest identity disagree")
++    attempt_id = pointer.get("verification_attempt_id")
++    if not isinstance(attempt_id, str) or not re.fullmatch(
++            r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}", attempt_id):
++        raise EvidenceError("EVIDENCE", "POINTER", "release verification attempt is malformed")
++    fingerprints = pointer.get("report_fingerprints")
++    report_paths = pointer.get("report_paths")
++    if (not isinstance(fingerprints, dict) or set(fingerprints) != {"G1", "G2"}
++            or not isinstance(report_paths, dict) or set(report_paths) != {"G1", "G2"}):
++        raise EvidenceError("EVIDENCE", "POINTER", "release report lineage is incomplete")
++    def stable(binding):
++        return ({k: v for k, v in binding.items() if k != "completed_at"}
++                if isinstance(binding, dict) else None)
++
++    identity = stable(_identity_binding(manifest))
++    for gate in ("G1", "G2"):
++        expected_relative = f"verification_attempts/{attempt_id}/{gate}.json"
++        if report_paths[gate] != expected_relative:
++            raise EvidenceError("EVIDENCE", "POINTER", f"{gate} report path is unsafe")
++        report_path = root / "experiments" / "results" / run_id / expected_relative
++        try:
++            raw = report_path.read_bytes()
++            report = strict_json_loads(raw, str(report_path))
++        except Exception as exc:
++            raise EvidenceError("EVIDENCE", "REPORT", f"published {gate} report is missing or malformed: {exc}") from exc
++        if hashlib.sha256(raw).hexdigest() != fingerprints[gate]:
++            raise EvidenceError("EVIDENCE", "REPORT", f"published {gate} fingerprint mismatch")
++        try:
++            aggregate = foundation.validate_gate_checks(report.get("checks"), gate)
++        except (AttributeError, foundation.GateRegistryError) as exc:
++            raise EvidenceError("EVIDENCE", "GATE_REGISTRY", f"published {gate} report rejected: {exc}") from exc
++        if (report.get("gate") != gate or report.get("run_id") != run_id
++                or report.get("report_format_version") != REPORT_FORMAT_VERSION
++                or report.get("verification_attempt_id") != attempt_id
++                or stable(report.get("binding")) != identity or aggregate != "PASS"
++                or report.get("status") != "PASS"):
++            raise EvidenceError("EVIDENCE", "REPORT", f"published {gate} evidence is not a bound PASS")
++    target = root / "data" / "canonical" / dataset_id
++    storage_errors = foundation._storage_errors(target, manifest)
++    if storage_errors:
++        raise EvidenceError("STORAGE", "PUBLISHED_TARGET", "; ".join(storage_errors))
++    return pointer
+ 
+ 
+ def compute(cfg) -> dict:
+@@ -90,13 +396,26 @@ class FoundationPipeline:
+     def manifest_path(self, run_id: str) -> Path:
+         return self.root / "experiments" / "manifests" / f"{run_id}.json"
+ 
+-    def load(self, run_id: str):
++    def _read_manifest(self, run_id: str) -> dict:
+         path = self.manifest_path(run_id)
+-        if not run_id.startswith("RUN-") or Path(run_id).name != run_id or not path.is_file():
++        if not _safe_run_id(run_id) or not path.is_file():
+             raise config.ConfigError(f"unknown run_id: {run_id}")
+-        manifest = json.loads(path.read_text(encoding="utf-8"))
++        try:
++            manifest = strict_json_loads(path.read_bytes(), str(path))
++        except Exception as exc:
++            raise EvidenceError("EVIDENCE", "MANIFEST", f"manifest is malformed: {exc}") from exc
++        if not isinstance(manifest, dict):
++            raise EvidenceError("EVIDENCE", "MANIFEST", "manifest must be a JSON object")
++        return manifest
++
++    def load(self, run_id: str):
++        manifest = self._read_manifest(run_id)
++        _validate_manifest_shape(manifest, run_id, completed=False)
+         cfg_path = self.root / "experiments" / "results" / run_id / "resolved_config.json"
+-        cfg = config.build(json.loads(cfg_path.read_text(encoding="utf-8")))
++        try:
++            cfg = config.build(strict_json_loads(cfg_path.read_bytes(), str(cfg_path)))
++        except Exception as exc:
++            raise EvidenceError("EVIDENCE", "CONFIG", f"resolved configuration is unreadable: {exc}") from exc
+         return manifest, cfg, self.root / "data" / "staging" / run_id
+ 
+     def run(self, scenario_id: str, seed: int | None = None, publish: bool = True) -> str:
+@@ -115,8 +434,7 @@ class FoundationPipeline:
+         write_json(results / "resolved_config.json", cfg.model_dump(mode="json"))
+         write_json(self.root / "experiments" / "ground_truth" / f"{run_id}.json", built["truth"])
+         versions = _versions()
+-        lock = self.root / "requirements.lock"
+-        lock = lock if lock.is_file() else PROJECT_ROOT / "requirements.lock"
++        lock = _effective_lock(self.root)
+         manifest = {
+             "manifest_version": "0.1.0", "run_id": run_id, "dataset_id": built["dataset_id"],
+             "engine_version": __version__, "git_commit": _git_commit(PROJECT_ROOT),
+@@ -135,37 +453,209 @@ class FoundationPipeline:
+             "started_at": started, "completed_at": None,
+             "validation": {"G1": "NOT_EXECUTED", "G2": "NOT_EXECUTED", "G3": "NOT_APPLICABLE",
+                            "G4": "NOT_APPLICABLE", "G5": "NOT_APPLICABLE", "G6": "NOT_APPLICABLE"},
+-            "publication_status": "NOT_PUBLISHED",
++            "evidence_binding_version": EVIDENCE_BINDING_VERSION,
++            "verification": {"attempt_id": None, "status": "NOT_EXECUTED", "started_at": None,
++                             "completed_at": None, "report_fingerprints": {},
++                             "report_paths": {}, "failure": None},
++            "publication_status": "NOT_PUBLISHED", "publication_outcome": "NOT_REQUESTED",
++            "publication_failure": None,
+         }
+         write_json(self.manifest_path(run_id), manifest)
+-        self.verify(run_id)                                                           # P07-P09
++        try:
++            self.verify(run_id)                                                       # P07-P09
++        except VerificationError as exc:
++            if publish:
++                manifest = self._read_manifest(run_id)
++                manifest["publication_status"] = "REJECTED"
++                manifest["publication_outcome"] = "REJECTED"
++                manifest["publication_failure"] = {
++                    "reason_code": exc.code, "stage": exc.stage, "reason": exc.reason,
++                    "recorded_at": now(),
++                }
++                write_json(self.manifest_path(run_id), manifest)
++            return run_id
+         if publish:                                                                   # P10
+             try:
+                 self.publish(run_id)
++            except publication.PostCommitBookkeepingError:
++                raise
+             except publication.PublicationError:
+-                pass   # status is recorded in the manifest
++                pass  # the rejection outcome is recorded without changing the pointer
+         return run_id
+ 
+     def verify(self, run_id: str) -> dict:
+-        manifest, cfg, staging = self.load(run_id)
+-        reports = {"G1": foundation.g1(staging, manifest, cfg), "G2": foundation.g2(staging, manifest, cfg)}
+-        for gate, checks in reports.items():
+-            manifest["validation"][gate] = foundation.gate_status(checks)
+-            write_json(self.root / "experiments" / "results" / run_id / f"{gate}.json",
+-                       {"run_id": run_id, "gate": gate, "status": manifest["validation"][gate],
+-                        "executed_at": now(), "checks": checks})
+-        manifest["completed_at"] = now()
+-        write_json(self.manifest_path(run_id), manifest)
+-        return reports
++        manifest = self._read_manifest(run_id)
++        attempt_id = str(uuid.uuid4())
++        validation = manifest.get("validation")
++        if not isinstance(validation, dict):
++            validation = {}
++            manifest["validation"] = validation
++        validation.update(G1="NOT_EXECUTED", G2="NOT_EXECUTED")
++        manifest["completed_at"] = None
++        manifest["evidence_binding_version"] = EVIDENCE_BINDING_VERSION
++        manifest["verification"] = {
++            "attempt_id": attempt_id, "status": "IN_PROGRESS", "started_at": now(),
++            "completed_at": None, "report_fingerprints": {}, "report_paths": {}, "failure": None,
++        }
++        try:
++            write_json(self.manifest_path(run_id), manifest)
++        except Exception as exc:
++            raise EvidenceWriteError(
++                "EVIDENCE", "INVALIDATION", f"could not persist verification invalidation: {exc}") from exc
+ 
+-    def publish(self, run_id: str):
+-        manifest, _, staging = self.load(run_id)
+         try:
+-            pointer = publication.publish(self.root, manifest, staging)
+-        except publication.PublicationError:
+-            manifest["publication_status"] = "REJECTED"
++            # The manifest invalidation is durable first; remove compatibility
++            # aliases so an interrupted attempt cannot leave an old PASS visible
++            # as the current report. Immutable attempt reports remain preserved.
++            results_dir = self.root / "experiments" / "results" / run_id
++            for gate in ("G1", "G2"):
++                (results_dir / f"{gate}.json").unlink(missing_ok=True)
++            _validate_manifest_shape(manifest, run_id, completed=False)
++            _, cfg, staging = self.load(run_id)
++            # Candidate asset differences are reported by the gates (G1-20, G2-05).
++            cfg = _validate_candidate_identity(
++                self.root, manifest, self.config_dir, staging, assets=False)
++            reports = {
++                "G1": foundation.g1(staging, manifest, cfg),
++                "G2": foundation.g2(staging, manifest, cfg),
++            }
++            report_bytes = {}
++            report_paths = {}
++            statuses = {}
++            manifest["completed_at"] = now()
++            binding = _identity_binding(manifest)
++            attempt_dir = self.root / "experiments" / "results" / run_id / "verification_attempts" / attempt_id
++            for gate, checks in reports.items():
++                statuses[gate] = foundation.gate_status(checks, gate)
++                report = {
++                    "report_format_version": REPORT_FORMAT_VERSION,
++                    "run_id": run_id, "gate": gate, "status": statuses[gate],
++                    "verification_attempt_id": attempt_id, "binding": binding,
++                    "executed_at": now(), "checks": checks,
++                }
++                immutable_report_path = attempt_dir / f"{gate}.json"
++                write_json(immutable_report_path, report)
++                report_path = self.root / "experiments" / "results" / run_id / f"{gate}.json"
++                write_json(report_path, report)
++                report_bytes[gate] = immutable_report_path.read_bytes()
++                report_paths[gate] = f"verification_attempts/{attempt_id}/{gate}.json"
++
++            manifest["validation"].update(statuses)
++            manifest["verification"] = {
++                "attempt_id": attempt_id, "status": "COMPLETE", "started_at":
++                    manifest["verification"]["started_at"], "completed_at": now(),
++                "report_fingerprints": {
++                    gate: hashlib.sha256(report_bytes[gate]).hexdigest() for gate in ("G1", "G2")
++                },
++                "report_paths": report_paths,
++                "failure": None,
++            }
+             write_json(self.manifest_path(run_id), manifest)
++            return reports
++        except (KeyboardInterrupt, SystemExit):
++            raise
++        except Exception as exc:
++            code = getattr(exc, "code", "EVIDENCE")
++            stage = getattr(exc, "stage", "VERIFICATION")
++            reason = getattr(exc, "reason", str(exc)) or type(exc).__name__
++            manifest["validation"].update(G1="NOT_EXECUTED", G2="NOT_EXECUTED")
++            manifest["completed_at"] = None
++            manifest["verification"] = {
++                "attempt_id": attempt_id, "status": "FAILED",
++                "started_at": manifest["verification"]["started_at"], "completed_at": None,
++                "report_fingerprints": {}, "report_paths": {}, "failure": {
++                    "reason_code": code, "stage": stage, "reason": reason, "recorded_at": now(),
++                },
++            }
++            try:
++                write_json(self.manifest_path(run_id), manifest)
++            except Exception as write_exc:
++                raise EvidenceWriteError(
++                    "EVIDENCE", "DIAGNOSTIC_WRITE",
++                    f"verification failed ({reason}); could not persist diagnostic: {write_exc}") from write_exc
++            if isinstance(exc, EvidenceError):
++                raise VerificationError(exc.code, exc.stage, exc.reason) from exc
++            raise VerificationError(code, stage, reason) from exc
++
++    def publish(self, run_id: str):
++        manifest = self._read_manifest(run_id)
++        staging = self.root / "data" / "staging" / run_id
++        was_published = (manifest.get("publication_status") == "PUBLISHED"
++                         or self._pointer_names(run_id))
++        try:
++            # Reconcile a release whose pointer committed but whose manifest update failed.
++            recovered = (None if manifest.get("publication_status") == "PUBLISHED"
++                         else self._recover_committed_pointer(run_id))
++            if recovered is not None:
++                manifest = self._read_manifest(run_id)
++                manifest["publication_status"] = "PUBLISHED"
++                manifest["publication_outcome"] = "COMMITTED"
++                manifest["publication_failure"] = None
++                manifest["release_id"] = recovered["release_id"]
++                write_json(self.manifest_path(run_id), manifest)
++                return recovered
++            pointer = publication.publish(
++                self.root, manifest, staging,
++                evidence_validator=lambda: validate_persisted_evidence(
++                    self.root, run_id, self.config_dir))
++        except publication.PostCommitBookkeepingError:
++            raise
++        except publication.PublicationError as exc:
++            if not was_published:
++                manifest["publication_status"] = "REJECTED"
++                manifest["publication_outcome"] = "REJECTED"
++                manifest["publication_failure"] = {
++                    "reason_code": exc.code, "stage": exc.stage, "reason": exc.reason,
++                    "recorded_at": now(),
++                }
++                try:
++                    write_json(self.manifest_path(run_id), manifest)
++                except Exception as write_exc:
++                    raise publication.PublicationError(
++                        f"{exc.reason}; rejection diagnostic could not be written: {write_exc}",
++                        code="PRECOMMIT_IO", stage="DIAGNOSTIC_WRITE", run_id=run_id,
++                    ) from write_exc
+             raise
+         manifest["publication_status"] = "PUBLISHED"
+-        write_json(self.manifest_path(run_id), manifest)
++        manifest["publication_outcome"] = "COMMITTED"
++        manifest["publication_failure"] = None
++        manifest["release_id"] = pointer["release_id"]
++        try:
++            write_json(self.manifest_path(run_id), manifest)
++        except Exception as exc:
++            raise publication.PostCommitBookkeepingError(
++                f"release {pointer['release_id']} committed; manifest bookkeeping failed: {exc}",
++                run_id=run_id, release_id=pointer["release_id"],
++            ) from exc
+         return pointer
++
++    def _pointer_names(self, run_id: str) -> bool:
++        path = self.root / "data" / "published" / "current_release.json"
++        try:
++            pointer = strict_json_loads(path.read_bytes(), str(path))
++        except (OSError, ValueError):
++            return False
++        return isinstance(pointer, dict) and pointer.get("run_id") == run_id
++
++    def _recover_committed_pointer(self, run_id: str) -> dict | None:
++        pointer_path = self.root / "data" / "published" / "current_release.json"
++        if not pointer_path.is_file():
++            return None
++        try:
++            pointer = strict_json_loads(pointer_path.read_bytes(), str(pointer_path))
++            manifest = self._read_manifest(run_id)
++            verification = manifest.get("verification", {})
++            if (not isinstance(pointer, dict) or pointer.get("run_id") != run_id
++                    or pointer.get("dataset_id") != manifest.get("dataset_id")
++                    or pointer.get("verification_attempt_id") != verification.get("attempt_id")
++                    or pointer.get("report_fingerprints")
++                    != verification.get("report_fingerprints")
++                    or pointer.get("report_paths") != verification.get("report_paths")):
++                return None
++            _, _, staging = validate_persisted_evidence(self.root, run_id, self.config_dir)
++            target = self.root / "data" / "canonical" / manifest["dataset_id"]
++            if foundation._storage_errors(target, manifest):
++                return None
++            return pointer
++        except Exception:
++            return None
+diff --git a/src/cie/orchestration/publication.py b/src/cie/orchestration/publication.py
+index 413a591..7fb6e97 100644
+--- a/src/cie/orchestration/publication.py
++++ b/src/cie/orchestration/publication.py
+@@ -1,4 +1,4 @@
+-"""Eligibility + atomic last-valid-release pointer (spec 13)."""
++"""Fail-closed publication and atomic current-release pointer updates."""
+ import datetime as dt
+ import json
+ import os
+@@ -8,50 +8,168 @@ from pathlib import Path
+ 
+ from ..validation import foundation
+ 
+-REQUIRED = ("run_id", "dataset_id", "dataset_hash", "config_hash", "ground_truth_hash",
+-            "dependency_lock_hash", "table_hashes", "completed_at")
+-
+ 
+ class PublicationError(RuntimeError):
+-    pass
++    def __init__(
++        self, reason: str, *, code: str = "ELIGIBILITY", stage: str = "ELIGIBILITY",
++        run_id: str | None = None,
++    ):
++        super().__init__(reason)
++        self.reason = reason
++        self.code = code
++        self.stage = stage
++        self.run_id = run_id
++
++
++class PostCommitBookkeepingError(PublicationError):
++    def __init__(self, reason: str, *, run_id: str, release_id: str):
++        super().__init__(reason, code="POSTCOMMIT_BOOKKEEPING", stage="BOOKKEEPING", run_id=run_id)
++        self.release_id = release_id
++        self.committed = True
+ 
+ 
+ def reasons_against(manifest: dict, staging: Path) -> list[str]:
+-    reasons = [f"{g} is {manifest['validation'][g]}" for g in ("G1", "G2")
+-               if manifest["validation"][g] != "PASS"]
+-    reasons += [f"manifest field missing: {k}" for k in REQUIRED if not manifest.get(k)]
++    reasons = []
++    validation = manifest.get("validation")
++    if not isinstance(validation, dict):
++        return ["manifest validation summary is missing"]
++    for gate in ("G1", "G2"):
++        if validation.get(gate) != "PASS":
++            reasons.append(f"{gate} is {validation.get(gate, 'MISSING')}")
++    required = (
++        "run_id", "dataset_id", "dataset_hash", "config_hash", "ground_truth_hash",
++        "dependency_lock_hash", "table_hashes", "row_counts", "completed_at",
++    )
++    reasons += [f"manifest field missing: {key}" for key in required if not manifest.get(key)]
+     if manifest.get("storage_backend") != "PARQUET_DUCKDB":
+-        reasons.append("storage not verified")
+-    if manifest.get("table_hashes") and foundation.candidate_intact(staging, manifest):
+-        reasons.append("candidate assets modified")
++        reasons.append("storage backend is not verified")
++    reasons += [f"candidate asset mismatch: {name}"
++                for name in foundation.candidate_intact(staging, manifest)]
+     return reasons
+ 
+ 
+-def publish(root: Path, manifest: dict, staging: Path) -> dict:
++def _write_pointer_temp(path: Path, pointer: dict) -> Path:
++    temp = path.with_name(f".{path.name}.{uuid.uuid4().hex}.tmp")
++    payload = json.dumps(pointer, indent=2, sort_keys=True, ensure_ascii=False, allow_nan=False) + "\n"
++    try:
++        with temp.open("w", encoding="utf-8", newline="\n") as stream:
++            stream.write(payload)
++            stream.flush()
++            os.fsync(stream.fileno())
++        return temp
++    except Exception:
++        temp.unlink(missing_ok=True)
++        raise
++
++
++def _validate_directory(directory: Path, manifest: dict, stage: str) -> None:
++    errors = foundation._storage_errors(directory, manifest)
++    if errors:
++        raise PublicationError(
++            f"{stage} storage verification failed: " + "; ".join(errors),
++            code="STORAGE", stage=stage, run_id=manifest.get("run_id"),
++        )
++
++
++def publish(
++    root: Path, manifest: dict, staging: Path, *, evidence_validator,
++) -> dict:
++    """Publish only after fresh report, candidate, and storage validation.
++
++    This operation assumes one writer and no out-of-band mutation of candidate
++    or canonical assets. The pointer replacement is the commit linearization point.
++    """
++    root = Path(root)
++    staging = Path(staging)
++    run_id = manifest.get("run_id")
++    try:
++        preliminary = reasons_against(manifest, staging)
++    except Exception as exc:
++        raise PublicationError(
++            f"eligibility check failed: {type(exc).__name__}: {exc}",
++            code="EVIDENCE", stage="ELIGIBILITY", run_id=run_id,
++        ) from exc
++    if preliminary:
++        raise PublicationError(
++            "; ".join(preliminary), code="ELIGIBILITY", stage="ELIGIBILITY", run_id=run_id,
++        )
++    try:
++        bound_manifest, _, bound_staging = evidence_validator()
++    except Exception as exc:
++        code = getattr(exc, "code", "EVIDENCE")
++        stage = getattr(exc, "stage", "EVIDENCE")
++        reason = getattr(exc, "reason", str(exc))
++        raise PublicationError(
++            f"publication eligibility rejected: {reason}", code=code, stage=stage, run_id=run_id,
++        ) from exc
++    if bound_manifest.get("run_id") != run_id or bound_staging != staging:
++        raise PublicationError(
++            "evidence validator returned a different run or candidate",
++            code="EVIDENCE", stage="BINDING", run_id=run_id,
++        )
++    manifest = bound_manifest
+     reasons = reasons_against(manifest, staging)
+     if reasons:
+-        raise PublicationError("; ".join(reasons))
++        raise PublicationError("; ".join(reasons), code="ELIGIBILITY", stage="ELIGIBILITY", run_id=run_id)
++
++    # Re-read the candidate at the publication boundary, even when a dataset
++    # target already exists and may be reused.
++    _validate_directory(staging, manifest, "CANDIDATE")
+     target = root / "data" / "canonical" / manifest["dataset_id"]
+-    published = root / "data" / "published"
+-    published.mkdir(parents=True, exist_ok=True)
++    published_dir = root / "data" / "published"
++    temp_target = None
+     try:
+-        if target.exists():   # immutable: reuse only if identical
+-            if foundation.candidate_intact(target, manifest):
+-                raise PublicationError("existing snapshot is corrupted")
++        published_dir.mkdir(parents=True, exist_ok=True)
++        if target.exists():
++            _validate_directory(target, manifest, "EXISTING_TARGET")
+         else:
+-            temp = target.with_name(f".tmp-{uuid.uuid4().hex}")
+-            shutil.copytree(staging, temp)
+-            os.replace(temp, target)
++            target.parent.mkdir(parents=True, exist_ok=True)
++            temp_target = target.with_name(f".tmp-{uuid.uuid4().hex}")
++            shutil.copytree(staging, temp_target)
++            _validate_directory(temp_target, manifest, "TEMP_COPY")
++            os.replace(temp_target, target)
++            temp_target = None
++            try:
++                _validate_directory(target, manifest, "PROMOTED_TARGET")
++            except Exception:
++                # Only the unreferenced target created by this attempt is removed.
++                shutil.rmtree(target, ignore_errors=True)
++                raise
++
+         pointer = {
+-            "release_id": f"REL-{uuid.uuid4()}", "dataset_id": manifest["dataset_id"],
+-            "run_id": manifest["run_id"], "engine_version": manifest["engine_version"],
++            "release_id": f"REL-{uuid.uuid4()}",
++            "dataset_id": manifest["dataset_id"],
++            "run_id": run_id,
++            "engine_version": manifest["engine_version"],
+             "dataset_hash": manifest["dataset_hash"],
++            "verification_attempt_id": manifest["verification"]["attempt_id"],
++            "report_fingerprints": manifest["verification"]["report_fingerprints"],
++            "report_paths": manifest["verification"]["report_paths"],
+             "published_at": dt.datetime.now(dt.timezone.utc).isoformat(),
+-            "validation_profile": "FOUNDATION", "validation_status": "PASS",
++            "validation_profile": "FOUNDATION",
++            "validation_status": "PASS",
+         }
+-        temp = published / f".{uuid.uuid4().hex}.json"
+-        temp.write_text(json.dumps(pointer, indent=2), encoding="utf-8")
+-        os.replace(temp, published / "current_release.json")
++        pointer_path = published_dir / "current_release.json"
++        temp_pointer = _write_pointer_temp(pointer_path, pointer)
++        try:
++            os.replace(temp_pointer, pointer_path)
++        finally:
++            temp_pointer.unlink(missing_ok=True)
++        return pointer
++    except PublicationError:
++        raise
+     except OSError as exc:
+-        raise PublicationError(str(exc)) from exc
+-    return pointer
++        raise PublicationError(
++            f"precommit storage operation failed: {exc}",
++            code="PRECOMMIT_IO", stage="PRECOMMIT", run_id=run_id,
++        ) from exc
++    except (KeyboardInterrupt, SystemExit):
++        raise
++    except Exception as exc:
++        raise PublicationError(
++            f"unexpected precommit failure: {type(exc).__name__}: {exc}",
++            code="PRECOMMIT_IO", stage="PRECOMMIT", run_id=run_id,
++        ) from exc
++    finally:
++        if temp_target is not None:
++            shutil.rmtree(temp_target, ignore_errors=True)
+diff --git a/src/cie/storage/duckdb.py b/src/cie/storage/duckdb.py
+index 60ef6ab..06ca591 100644
+--- a/src/cie/storage/duckdb.py
++++ b/src/cie/storage/duckdb.py
+@@ -42,17 +42,41 @@ def write(directory: Path, tables: dict, dataset_id: str) -> None:
+ 
+ def read_parquet(directory: Path) -> dict:
+     import pyarrow.parquet as pq
+-    return {n: pq.read_table(directory / f"{n}.parquet").to_pylist() for n in TABLES}
++    out = {}
++    for name, spec in TABLES.items():
++        path = directory / f"{name}.parquet"
++        if not path.is_file():
++            raise FileNotFoundError(path)
++        parquet = pq.ParquetFile(path)
++        if tuple(parquet.schema_arrow.names) != spec.names:
++            raise ValueError(f"{path.name}: unexpected columns")
++        out[name] = parquet.read().to_pylist()
++    return out
+ 
+ 
+-def read_duckdb(directory: Path) -> dict:
++def read_duckdb(directory: Path, schema: str = "canonical") -> dict:
+     import duckdb
+-    con = duckdb.connect(str(directory / "foundation.duckdb"), read_only=True)
++    if schema not in {"canonical", "published"}:
++        raise ValueError(f"unsupported schema: {schema}")
++    path = directory / "foundation.duckdb"
++    if not path.is_file():
++        raise FileNotFoundError(path)
++    con = duckdb.connect(str(path), read_only=True)
+     try:
+         out = {}
+         for name, spec in TABLES.items():
+-            rows = con.execute(f"SELECT {', '.join(spec.names)} FROM canonical.{name}").fetchall()
++            described = con.execute(f"DESCRIBE SELECT * FROM {schema}.{name}").fetchall()
++            columns = tuple(row[0] for row in described)
++            if columns != spec.names:
++                raise ValueError(f"{schema}.{name}: unexpected columns {columns}")
++            rows = con.execute(
++                f"SELECT {', '.join(spec.names)} FROM {schema}.{name}").fetchall()
+             out[name] = [dict(zip(spec.names, r)) for r in rows]
+         return out
+     finally:
+         con.close()
++
++
++def read_published(directory: Path) -> dict:
++    """Reads the public consumer views through a read-only DuckDB connection."""
++    return read_duckdb(directory, schema="published")
+diff --git a/src/cie/validation/foundation.py b/src/cie/validation/foundation.py
+index 982e097..82f7852 100644
+--- a/src/cie/validation/foundation.py
++++ b/src/cie/validation/foundation.py
+@@ -3,12 +3,24 @@ import json
+ import os
+ import subprocess
+ import sys
++from types import MappingProxyType
+ from pathlib import Path
+ 
+ from ..ingestion.validation import FAIL, PASS, SKIP, check_data, result
+ from ..storage import duckdb as store
+ from ..storage import hashing
+ 
++GATE_REGISTRY = MappingProxyType({
++    "G1": tuple(f"G1-{i:02d}" for i in range(1, 21)),
++    "G2": tuple(f"G2-{i:02d}" for i in range(1, 16)),
++})
++GATE_STATUSES = frozenset((PASS, FAIL, SKIP))
++
++
++class GateRegistryError(ValueError):
++    pass
++
++
+ def annotate(checks: dict, composite: bool, fixture_version: str) -> dict:
+     """Scope and evidence type of each G2 result (CIE-IDR-001, D03)."""
+     for check_id, entry in checks.items():
+@@ -24,9 +36,66 @@ def annotate(checks: dict, composite: bool, fixture_version: str) -> dict:
+     return checks
+ 
+ 
+-def gate_status(checks: dict) -> str:
+-    states = {c["status"] for c in checks.values()}
+-    return FAIL if FAIL in states else SKIP if SKIP in states else PASS
++def validate_gate_checks(checks: dict, gate: str) -> str:
++    """Validate a supplied report against the immutable mandatory gate registry."""
++    if gate not in GATE_REGISTRY:
++        raise GateRegistryError(f"unknown gate: {gate}")
++    if not isinstance(checks, dict):
++        raise GateRegistryError(f"{gate} checks must be an object")
++    required = set(GATE_REGISTRY[gate])
++    supplied = set(checks)
++    missing = sorted(required - supplied)
++    unexpected = sorted(supplied - required)
++    if missing or unexpected:
++        detail = []
++        if missing:
++            detail.append("missing " + ",".join(missing))
++        if unexpected:
++            detail.append("unexpected " + ",".join(unexpected))
++        raise GateRegistryError(f"{gate} registry mismatch: {'; '.join(detail)}")
++
++    states = set()
++    for check_id in GATE_REGISTRY[gate]:
++        entry = checks[check_id]
++        if not isinstance(entry, dict):
++            raise GateRegistryError(f"{check_id} entry must be an object")
++        if gate == "G2" and entry.get("check_id") != check_id:
++            raise GateRegistryError(f"{check_id} check_id is missing or inconsistent")
++        if "check_id" in entry and entry["check_id"] != check_id:
++            raise GateRegistryError(f"{check_id} check_id is inconsistent")
++        if gate == "G2":
++            fields = ["verification_scope", "evidence_type"]
++            if int(check_id[-2:]) in (9, 11, 12, 13):
++                fields.append("fixture_version")
++            if any(not isinstance(entry.get(f), str) or not entry[f] for f in fields):
++                raise GateRegistryError(f"{check_id} evidence metadata is incomplete")
++        status = entry.get("status")
++        if not isinstance(status, str) or status not in GATE_STATUSES:
++            raise GateRegistryError(f"{check_id} has invalid status: {status!r}")
++        violations = entry.get("violations")
++        if status == SKIP:
++            if violations is not None and (
++                    isinstance(violations, bool) or not isinstance(violations, int) or violations < 0):
++                raise GateRegistryError(f"{check_id} has invalid violation count")
++        elif isinstance(violations, bool) or not isinstance(violations, int) or violations < 0:
++            raise GateRegistryError(f"{check_id} has invalid violation count")
++        elif status == PASS and violations != 0:
++            raise GateRegistryError(f"{check_id} is PASS with nonzero violations")
++        states.add(status)
++
++    if FAIL in states:
++        return FAIL
++    if SKIP in states:
++        return SKIP
++    return PASS
++
++
++def gate_status(checks: dict, gate: str) -> str:
++    """Aggregate a complete known gate; malformed input can never aggregate to PASS."""
++    try:
++        return validate_gate_checks(checks, gate)
++    except GateRegistryError:
++        return FAIL
+ 
+ 
+ def skipped(reason: str) -> dict:
+@@ -38,7 +107,9 @@ def load_candidate(directory: Path, dataset_id: str) -> dict:
+     out = {}
+     for name in hashing.TABLES:
+         path = directory / f"{name}.canon.jsonl"
+-        rows = hashing.parse_payload(name, path.read_bytes()) if path.is_file() else []
++        if not path.is_file():
++            raise FileNotFoundError(path)
++        rows = hashing.parse_payload(name, path.read_bytes())
+         out[name] = [{"dataset_id": dataset_id, **r} for r in rows]
+     return out
+ 
+@@ -46,31 +117,82 @@ def load_candidate(directory: Path, dataset_id: str) -> dict:
+ def candidate_intact(directory: Path, manifest: dict) -> list[str]:
+     """Names of persisted assets whose bytes differ from the manifest."""
+     bad = []
+-    for name, digest in manifest["table_hashes"].items():
++    expected = manifest.get("table_hashes", {})
++    if not isinstance(expected, dict) or set(expected) != set(hashing.TABLES):
++        return ["table_hash_registry"]
++    for name in hashing.TABLES:
++        digest = expected[name]
+         path = directory / f"{name}.canon.jsonl"
+-        if not path.is_file() or hashing.sha256(path.read_bytes()) != digest:
++        try:
++            intact = path.is_file() and hashing.sha256(path.read_bytes()) == digest
++        except OSError:
++            intact = False
++        if not intact:
+             bad.append(name)
+     return bad
+ 
+ 
+-def _storage_hashes_match(tables_on_disk: dict, manifest: dict, dataset_id: str) -> bool:
+-    ids_ok = all(r["dataset_id"] == dataset_id for rows in tables_on_disk.values() for r in rows)
+-    return ids_ok and hashing.table_hashes(tables_on_disk) == manifest["table_hashes"]
++def _storage_errors(directory: Path, manifest: dict) -> list[str]:
++    """Check the candidate's JSONL, Parquet, canonical DB tables and consumer views."""
++    if not store.available():
++        return ["DuckDB and PyArrow are required"]
++    dataset_id = manifest.get("dataset_id")
++    expected_hashes = manifest.get("table_hashes")
++    expected_counts = manifest.get("row_counts")
++    if not isinstance(expected_hashes, dict) or set(expected_hashes) != set(hashing.TABLES):
++        return ["manifest table hash registry is incomplete"]
++    if not isinstance(expected_counts, dict) or set(expected_counts) != set(hashing.TABLES):
++        return ["manifest row count registry is incomplete"]
++    errors = []
++
++    def compare(label: str, tables: dict) -> None:
++        if set(tables) != set(hashing.TABLES):
++            errors.append(f"{label}: table registry mismatch")
++            return
++        if any(row.get("dataset_id") != dataset_id
++               for rows in tables.values() for row in rows):
++            errors.append(f"{label}: dataset_id mismatch")
++        counts = {name: len(tables[name]) for name in hashing.TABLES}
++        if counts != expected_counts:
++            errors.append(f"{label}: row counts mismatch")
++        hashes = hashing.table_hashes(tables)
++        if hashes != expected_hashes:
++            errors.append(f"{label}: logical table hashes mismatch")
++        if hashing.dataset_hash(hashes) != manifest.get("dataset_hash"):
++            errors.append(f"{label}: dataset hash mismatch")
++
++    try:
++        canonical = load_candidate(directory, dataset_id)
++        jsonl_hashes = hashing.table_hashes(canonical)
++        for name in hashing.TABLES:
++            payload_path = directory / f"{name}.canon.jsonl"
++            if hashing.sha256(payload_path.read_bytes()) != expected_hashes[name]:
++                errors.append(f"{name}: canonical payload bytes mismatch")
++        compare("canonical JSONL", canonical)
++        compare("Parquet", store.read_parquet(directory))
++        compare("DuckDB canonical", store.read_duckdb(directory))
++        compare("DuckDB published views", store.read_published(directory))
++        if hashing.dataset_hash(jsonl_hashes) != manifest.get("dataset_hash"):
++            errors.append("canonical JSONL: dataset hash mismatch")
++    except Exception as exc:
++        errors.append(f"{type(exc).__name__}: {exc}")
++    return errors
+ 
+ 
+ def g1(directory: Path, manifest: dict, cfg) -> dict:
+     checks = check_data(load_candidate(directory, manifest["dataset_id"]), manifest["dataset_id"], cfg)
+     if store.available():
+-        same = all(_storage_hashes_match(reader(directory), manifest, manifest["dataset_id"])
+-                   for reader in (store.read_parquet, store.read_duckdb))
+-        checks["G1-17"] = result(0 if same else 1)
++        errors = _storage_errors(directory, manifest)
++        checks["G1-17"] = result(len(errors), "; ".join(errors))
+     else:
+         checks["G1-17"] = skipped("duckdb/pyarrow not installed")
+     provenance = (manifest["config_hash"] == hashing.sha256(hashing.canonical_json(cfg.model_dump(mode="json")))
+                   and manifest["dataset_id"] == "DS-" + manifest["dataset_hash"])
+     checks["G1-19"] = result(0 if provenance else 1)
+     broken = candidate_intact(directory, manifest)
+-    consistent = hashing.dataset_hash(manifest["table_hashes"]) == manifest["dataset_hash"]
++    hashes = manifest.get("table_hashes", {})
++    consistent = (set(hashes) == set(hashing.TABLES)
++                  and hashing.dataset_hash(hashes) == manifest.get("dataset_hash"))
+     checks["G1-20"] = result(len(broken) + (not consistent), ",".join(broken))
+     return dict(sorted(checks.items()))
+ 
+@@ -115,7 +237,15 @@ def g2(directory: Path, manifest: dict, cfg) -> dict:
+     reordered = {n: rows[::-1] for n, rows in load_candidate(directory, manifest["dataset_id"]).items()}
+     checks["G2-10"] = same(hashing.table_hashes(reordered), hashes)
+     if store.available():
+-        checks["G2-14"] = same(hashing.table_hashes(store.read_parquet(directory)), hashes)
++        try:
++            parquet = store.read_parquet(directory)
++            ids_ok = all(row.get("dataset_id") == manifest["dataset_id"]
++                         for rows in parquet.values() for row in rows)
++            checks["G2-14"] = same(
++                (hashing.table_hashes(parquet), ids_ok),
++                (hashes, True))
++        except Exception as exc:
++            checks["G2-14"] = result(1, f"{type(exc).__name__}: {exc}")
+     else:
+         checks["G2-14"] = skipped("duckdb/pyarrow not installed")
+     rt = manifest["runtime"]
+diff --git a/tests/integration/test_pipeline.py b/tests/integration/test_pipeline.py
+index 7429867..aaf7c7e 100644
+--- a/tests/integration/test_pipeline.py
++++ b/tests/integration/test_pipeline.py
+@@ -54,20 +54,18 @@ def test_ft023_ineligible_run_blocks_publication(run, gate, status):
+ 
+ 
+ def test_ft024_failed_publication_preserves_previous_release(run, monkeypatch):
+-    """Publication mechanics only: gate statuses are forced in memory."""
++    """A fully verified real-storage run must not replace the prior release on I/O failure."""
+     pipe, run_id = run
+-    manifest, _, staging = pipe.load(run_id)
+-    manifest["validation"].update(G1="PASS", G2="PASS")
+-    manifest["storage_backend"] = "PARQUET_DUCKDB"
+-    publication.publish(pipe.root, manifest, staging)
++    pipe.publish(run_id)
+     pointer = pipe.root / "data/published/current_release.json"
+     before = pointer.read_bytes()
++    second = pipe.run("S00", 43, publish=False)
+ 
+     def broken(*_):
+         raise OSError("disk failure")
+     monkeypatch.setattr(os, "replace", broken)
+     with pytest.raises(publication.PublicationError):
+-        publication.publish(pipe.root, manifest, staging)
++        pipe.publish(second)
+     assert pointer.read_bytes() == before
+     pointer.unlink()
+ 
+diff --git a/tests/integration/test_ra2_acceptance.py b/tests/integration/test_ra2_acceptance.py
+new file mode 100644
+index 0000000..457b600
+--- /dev/null
++++ b/tests/integration/test_ra2_acceptance.py
+@@ -0,0 +1,622 @@
++"""CIE-RA-002 acceptance controls. All storage cases use real DuckDB and Parquet."""
++import json
++import hashlib
++import shutil
++import subprocess
++import sys
++from pathlib import Path
++
++import pytest
++
++from conftest import ROOT
++from cie import __main__ as cli
++from cie.orchestration import pipeline as pipeline_module
++from cie.orchestration import publication
++from cie.orchestration.pipeline import FoundationPipeline
++from cie.storage import duckdb as store
++from cie.validation import foundation
++
++
++@pytest.fixture
++def pipe(tmp_path):
++    shutil.copytree(ROOT / "config", tmp_path / "config")
++    defaults = tmp_path / "config" / "defaults.yaml"
++    defaults.write_text(defaults.read_text(encoding="utf-8")
++                        .replace("customers: 500", "customers: 30")
++                        .replace('"2025-12-31"', '"2023-03-31"'), encoding="utf-8")
++    assert store.available(), "RA-002 storage acceptance requires real DuckDB and PyArrow"
++    return FoundationPipeline(tmp_path, tmp_path / "config")
++
++
++def passed_checks(gate):
++    return {
++        check_id: {
++            "status": "PASS", "violations": 0,
++            **({"check_id": check_id, "verification_scope": "RUN", "fixture_version": "test",
++                "evidence_type": "INDEPENDENT_REGENERATION"} if gate == "G2" else {}),
++        }
++        for check_id in foundation.GATE_REGISTRY[gate]
++    }
++
++
++def create_run(pipe, *, scenario="S00", seed=42, publish=False):
++    run_id = pipe.run(scenario, seed, publish=publish)
++    manifest, _, staging = pipe.load(run_id)
++    assert manifest["verification"]["status"] == "COMPLETE"
++    assert manifest["storage_backend"] == "PARQUET_DUCKDB"
++    return run_id, manifest, staging
++
++
++def create_current_release(pipe):
++    run_id, manifest, _ = create_run(pipe, publish=True)
++    pointer = pipe.root / "data" / "published" / "current_release.json"
++    assert pointer.is_file()
++    assert manifest["publication_status"] == "PUBLISHED"
++    return run_id, json.loads(pointer.read_text(encoding="utf-8")), pointer.read_bytes()
++
++
++def fail_publication(pipe, run_id):
++    with pytest.raises((publication.PublicationError, pipeline_module.EvidenceError)):
++        pipe.publish(run_id)
++
++
++def test_ra2_t01_exact_gate_registries_aggregate_pass():
++    assert foundation.validate_gate_checks(passed_checks("G1"), "G1") == "PASS"
++    assert foundation.validate_gate_checks(passed_checks("G2"), "G2") == "PASS"
++
++
++@pytest.mark.parametrize("checks,gate", [
++    ({}, "G1"),
++    ({key: value for key, value in passed_checks("G1").items() if key != "G1-20"}, "G1"),
++])
++def test_ra2_t02_empty_and_partial_registries_never_pass(checks, gate):
++    assert foundation.gate_status(checks, gate) != "PASS"
++
++
++@pytest.mark.parametrize("variant", [
++    "missing", "extra", "duplicate-json-key", "inconsistent-check-id",
++])
++def test_ra2_t03_missing_extra_and_duplicate_ids_rejected(variant):
++    checks = passed_checks("G1")
++    if variant == "missing":
++        checks.pop("G1-01")
++    elif variant == "extra":
++        checks["G1-99"] = {"status": "PASS", "violations": 0}
++    elif variant == "duplicate-json-key":
++        with pytest.raises(ValueError, match="duplicate JSON key"):
++            pipeline_module.strict_json_loads('{"checks":{"G1-01":{},"G1-01":{}}}', "test report")
++        return
++    else:
++        checks = passed_checks("G2")
++        checks["G2-01"]["check_id"] = "G2-02"
++        assert foundation.gate_status(checks, "G2") != "PASS"
++        return
++    assert foundation.gate_status(checks, "G1") != "PASS"
++
++
++@pytest.mark.parametrize("status,violations", [
++    ("FAIL", 1), ("NOT_EXECUTED", None), ("UNKNOWN", 0), ("PASS", -1),
++    ("PASS", 1), (["PASS"], 0), ("PASS", True),
++])
++def test_ra2_t04_statuses_and_counts_fail_closed(status, violations):
++    checks = passed_checks("G1")
++    checks["G1-01"].update(status=status, violations=violations)
++    assert foundation.gate_status(checks, "G1") != "PASS"
++
++
++def test_ra2_t05_manifest_shape_and_ft023_rejection(pipe):
++    run_id, _, _ = create_run(pipe)
++    manifest_path = pipe.manifest_path(run_id)
++    original = manifest_path.read_bytes()
++    manifest = json.loads(original)
++    del manifest["validation"]["G1"]
++    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
++    try:
++        fail_publication(pipe, run_id)
++        assert not (pipe.root / "data/published/current_release.json").exists()
++    finally:
++        manifest_path.write_bytes(original)
++    with pytest.raises(ValueError, match="duplicate JSON key"):
++        pipeline_module.strict_json_loads('{"run_id":"RUN-a","run_id":"RUN-b"}', "manifest")
++    for broken in ({"G1": "PASS"}, "PASS"):
++        manifest = json.loads(original)
++        manifest["validation"] = broken
++        manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
++        fail_publication(pipe, run_id)
++        assert not (pipe.root / "data/published/current_release.json").exists()
++        manifest_path.write_bytes(original)
++    manifest = json.loads(original)
++    manifest["validation"]["G2"] = "NOT_EXECUTED"
++    manifest_path.write_text(json.dumps(manifest), encoding="utf-8")
++    try:
++        fail_publication(pipe, run_id)
++        assert not (pipe.root / "data/published/current_release.json").exists()
++    finally:
++        manifest_path.write_bytes(original)
++
++
++@pytest.mark.parametrize("variant", ["missing", "malformed", "swapped", "modified", "incomplete"])
++def test_ra2_t06_missing_malformed_swapped_or_changed_reports_rejected(pipe, variant):
++    run_id, manifest, _ = create_run(pipe)
++    results = pipe.root / "experiments/results" / run_id
++    report_paths = manifest["verification"]["report_paths"]
++    g1 = results / report_paths["G1"]
++    g2 = results / report_paths["G2"]
++    alias_g1, alias_g2 = results / "G1.json", results / "G2.json"
++    originals = {path: path.read_bytes() for path in (g1, g2, alias_g1, alias_g2)}
++    try:
++        if variant == "missing":
++            g1.unlink()
++        elif variant == "malformed":
++            g1.write_text("{", encoding="utf-8")
++            alias_g1.write_text("{", encoding="utf-8")
++        elif variant == "swapped":
++            g1.write_bytes(originals[g2])
++            g2.write_bytes(originals[g1])
++            alias_g1.write_bytes(originals[alias_g2])
++            alias_g2.write_bytes(originals[alias_g1])
++        elif variant == "incomplete":
++            report = json.loads(originals[g1])
++            report["checks"].pop("G1-20")
++            payload = (json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n").encode()
++            g1.write_bytes(payload)
++            alias_g1.write_bytes(payload)
++            manifest_path = pipe.manifest_path(run_id)
++            changed_manifest = json.loads(manifest_path.read_bytes())
++            changed_manifest["verification"]["report_fingerprints"]["G1"] = hashlib.sha256(payload).hexdigest()
++            pipeline_module.write_json(manifest_path, changed_manifest)
++        else:
++            g1.write_bytes(originals[g1] + b" ")
++            alias_g1.write_bytes(originals[alias_g1] + b" ")
++        fail_publication(pipe, run_id)
++        assert not (pipe.root / "data/published/current_release.json").exists()
++    finally:
++        for path, content in originals.items():
++            path.parent.mkdir(parents=True, exist_ok=True)
++            path.write_bytes(content)
++
++
++@pytest.mark.parametrize("variant", ["summary", "attempt"])
++def test_ra2_t07_summary_discrepancy_and_stale_attempt_rejected(pipe, variant):
++    run_id, manifest, _ = create_run(pipe)
++    path = pipe.manifest_path(run_id)
++    original = path.read_bytes()
++    changed = json.loads(original)
++    if variant == "summary":
++        changed["validation"]["G1"] = "FAIL"
++    else:
++        changed["verification"]["attempt_id"] = "00000000-0000-0000-0000-000000000000"
++    path.write_text(json.dumps(changed), encoding="utf-8")
++    try:
++        fail_publication(pipe, run_id)
++        assert not (pipe.root / "data/published/current_release.json").exists()
++    finally:
++        path.write_bytes(original)
++
++
++@pytest.mark.parametrize("variant", ["identity", "table-hash", "table-registry", "row-count", "config", "truth", "lock"])
++def test_ra2_t08_identity_config_truth_lock_and_manifest_tampering_rejected(pipe, variant):
++    run_id, manifest, _ = create_run(pipe)
++    if variant in {"identity", "table-hash", "table-registry", "row-count"}:
++        path = pipe.manifest_path(run_id)
++        raw = path.read_bytes()
++        changed = json.loads(raw)
++        if variant == "identity":
++            changed["dataset_hash"] = "0" * 64
++        elif variant == "table-hash":
++            changed["table_hashes"]["dim_product"] = "0" * 64
++        elif variant == "table-registry":
++            changed["table_hashes"].pop("dim_product")
++        else:
++            changed["row_counts"]["dim_product"] += 1
++        path.write_text(json.dumps(changed), encoding="utf-8")
++        try:
++            fail_publication(pipe, run_id)
++        finally:
++            path.write_bytes(raw)
++    elif variant == "config":
++        path = pipe.root / "experiments/results" / run_id / "resolved_config.json"
++        raw = path.read_bytes()
++        changed = json.loads(raw)
++        changed["population"]["customers"] += 1
++        path.write_text(json.dumps(changed), encoding="utf-8")
++        try:
++            fail_publication(pipe, run_id)
++        finally:
++            path.write_bytes(raw)
++    elif variant == "truth":
++        path = pipe.root / "experiments/ground_truth" / f"{run_id}.json"
++        raw = path.read_bytes()
++        path.write_text("{}", encoding="utf-8")
++        try:
++            fail_publication(pipe, run_id)
++        finally:
++            path.write_bytes(raw)
++    else:
++        path = pipe.root / "requirements.lock"
++        path.write_bytes((ROOT / "requirements.lock").read_bytes() + b"\n# changed lock\n")
++        try:
++            fail_publication(pipe, run_id)
++        finally:
++            path.unlink(missing_ok=True)
++    assert not (pipe.root / "data/published/current_release.json").exists()
++
++
++@pytest.mark.parametrize("variant", ["deleted", "modified"])
++def test_ra2_t09_jsonl_deleted_or_modified_after_verification(pipe, variant):
++    run_id, manifest, staging = create_run(pipe)
++    path = staging / "dim_product.canon.jsonl"
++    original = path.read_bytes()
++    if variant == "deleted":
++        path.unlink()
++    else:
++        path.write_bytes(original[:-1])
++    try:
++        fail_publication(pipe, run_id)
++        assert not (pipe.root / "data/published/current_release.json").exists()
++    finally:
++        path.write_bytes(original)
++
++
++def test_ra2_t10_missing_parquet_preserves_previous_pointer(pipe):
++    _, _, before = create_current_release(pipe)
++    candidate, _, staging = create_run(pipe, seed=43)
++    (staging / "dim_product.parquet").unlink()
++    fail_publication(pipe, candidate)
++    assert (pipe.root / "data/published/current_release.json").read_bytes() == before
++
++
++@pytest.mark.parametrize("variant", ["corrupt", "valid-different-data"])
++def test_ra2_t11_corrupt_or_logically_changed_parquet_rejected(pipe, variant):
++    _, _, before = create_current_release(pipe)
++    candidate, _, staging = create_run(pipe, seed=43)
++    path = staging / "dim_product.parquet"
++    if variant == "corrupt":
++        path.write_bytes(b"not parquet")
++    else:
++        import pyarrow as pa
++        import pyarrow.parquet as pq
++        table = pq.read_table(path)
++        values = table.column("product_name").to_pylist()
++        values[0] = values[0] + " altered"
++        index = table.schema.get_field_index("product_name")
++        table = table.set_column(index, "product_name", pa.array(values, type=table.schema.field(index).type))
++        pq.write_table(table, path)
++    fail_publication(pipe, candidate)
++    assert (pipe.root / "data/published/current_release.json").read_bytes() == before
++
++
++@pytest.mark.parametrize("variant", ["missing", "corrupt"])
++def test_ra2_t12_missing_or_corrupt_duckdb_rejected(pipe, variant):
++    _, _, before = create_current_release(pipe)
++    candidate, _, staging = create_run(pipe, seed=43)
++    path = staging / "foundation.duckdb"
++    if variant == "missing":
++        path.unlink()
++    else:
++        path.write_bytes(b"corrupt database")
++    fail_publication(pipe, candidate)
++    assert (pipe.root / "data/published/current_release.json").read_bytes() == before
++
++
++@pytest.mark.parametrize("variant", ["changed-row", "dataset-id", "missing-view", "divergent-view"])
++def test_ra2_t13_duckdb_rows_identity_and_published_views_rejected(pipe, variant):
++    _, _, before = create_current_release(pipe)
++    candidate, _, staging = create_run(pipe, seed=43)
++    import duckdb
++    db = duckdb.connect(str(staging / "foundation.duckdb"))
++    try:
++        if variant == "changed-row":
++            db.execute("UPDATE canonical.dim_product SET product_name = 'changed' WHERE product_id = 'PRD-0001'")
++        elif variant == "dataset-id":
++            db.execute("UPDATE canonical.dim_dataset SET dataset_id = 'DS-" + "0" * 64 + "'")
++        elif variant == "missing-view":
++            db.execute("DROP VIEW published.dim_product")
++        else:
++            db.execute("DROP VIEW published.dim_product")
++            db.execute(
++                "CREATE VIEW published.dim_product AS SELECT dataset_id, product_id, "
++                "'divergent' AS product_name, category_id, uom_code FROM canonical.dim_product")
++    finally:
++        db.close()
++    fail_publication(pipe, candidate)
++    assert (pipe.root / "data/published/current_release.json").read_bytes() == before
++
++
++@pytest.mark.parametrize("variant", [
++    "valid-reuse", "missing-existing-parquet", "corrupt-existing-duckdb", "missing-existing-view",
++])
++def test_ra2_t14_existing_dataset_reuse_is_verified_and_never_overwritten(pipe, variant):
++    run_id, manifest, staging = create_run(pipe, publish=True)
++    target = pipe.root / "data/canonical" / manifest["dataset_id"]
++    parquet_path = target / "dim_product.parquet"
++    before_file = parquet_path.read_bytes()
++    before_pointer = (pipe.root / "data/published/current_release.json").read_bytes()
++    if variant == "corrupt-existing-duckdb":
++        (target / "foundation.duckdb").write_bytes(b"corrupt existing DuckDB file")
++        fail_publication(pipe, run_id)
++        assert (target / "foundation.duckdb").read_bytes() == b"corrupt existing DuckDB file"
++        assert (pipe.root / "data/published/current_release.json").read_bytes() == before_pointer
++    elif variant == "missing-existing-parquet":
++        parquet_path.unlink()
++        fail_publication(pipe, run_id)
++        assert not parquet_path.exists()
++        assert (pipe.root / "data/published/current_release.json").read_bytes() == before_pointer
++    elif variant == "missing-existing-view":
++        import duckdb
++        db = duckdb.connect(str(target / "foundation.duckdb"))
++        db.execute("DROP VIEW published.dim_product")
++        db.close()
++        fail_publication(pipe, run_id)
++        assert (pipe.root / "data/published/current_release.json").read_bytes() == before_pointer
++    else:
++        second, _, _ = create_run(pipe)
++        new_pointer = pipe.publish(second)
++        assert new_pointer["run_id"] == second
++        assert new_pointer["release_id"].encode() not in before_pointer
++        assert new_pointer["dataset_id"] == manifest["dataset_id"]
++        assert parquet_path.read_bytes() == before_file
++
++
++@pytest.mark.parametrize("variant", ["partial-copy", "storage-unavailable"])
++def test_ra2_t15_partial_temp_copy_or_missing_storage_never_advances_pointer(
++        pipe, monkeypatch, variant):
++    _, _, before = create_current_release(pipe)
++    candidate, _, _ = create_run(pipe, seed=43)
++    if variant == "partial-copy":
++        def partial_copy(src, dst):
++            Path(dst).mkdir(parents=True)
++            (Path(dst) / "partial").write_text("partial", encoding="utf-8")
++            raise OSError("injected interrupted copy")
++        monkeypatch.setattr(publication.shutil, "copytree", partial_copy)
++    else:
++        monkeypatch.setattr(store, "available", lambda: False)
++    fail_publication(pipe, candidate)
++    assert (pipe.root / "data/published/current_release.json").read_bytes() == before
++    assert not list((pipe.root / "data/canonical").glob(".tmp-*"))
++
++
++@pytest.mark.parametrize("variant", ["missing-parquet", "malformed-jsonl", "regeneration-error"])
++def test_ra2_t16_failed_reverify_invalidates_prior_pass_and_preserves_release(
++        pipe, monkeypatch, variant):
++    run_id, _, staging = create_run(pipe, publish=True)
++    pointer_path = pipe.root / "data/published/current_release.json"
++    before = pointer_path.read_bytes()
++    canonical = staging / "dim_product.canon.jsonl"
++    canonical_original = canonical.read_bytes()
++    parquet = staging / "dim_product.parquet"
++    parquet_original = parquet.read_bytes()
++    if variant == "missing-parquet":
++        parquet.unlink()
++    elif variant == "malformed-jsonl":
++        canonical.write_bytes(b"{malformed\n")
++    else:
++        monkeypatch.setattr(foundation, "regenerate", lambda _cfg: (_ for _ in ()).throw(
++            RuntimeError("injected regeneration failure")))
++    if variant == "malformed-jsonl":
++        with pytest.raises(pipeline_module.VerificationError):
++            pipe.verify(run_id)
++        reports = None
++    elif variant == "regeneration-error":
++        with pytest.raises(pipeline_module.VerificationError):
++            pipe.verify(run_id)
++        reports = None
++    else:
++        reports = pipe.verify(run_id)
++    manifest, _, _ = pipe.load(run_id)
++    assert manifest["verification"]["status"] != "COMPLETE" or (
++        manifest["validation"]["G1"] != "PASS" and manifest["validation"]["G2"] != "PASS")
++    assert manifest["validation"]["G1"] != "PASS"
++    assert manifest["validation"]["G2"] != "PASS"
++    if reports is not None:
++        assert reports["G1"]["G1-17"]["status"] != "PASS"
++        assert reports["G2"]["G2-14"]["status"] != "PASS"
++    assert manifest["publication_status"] == "PUBLISHED"
++    assert manifest["completed_at"] is None or reports is not None
++    assert pointer_path.read_bytes() == before
++    # The historical release proof survives a later failed attempt.
++    assert pipeline_module.validate_release_pointer(pipe.root, json.loads(before))
++    canonical.write_bytes(canonical_original)
++    if parquet.exists():
++        parquet.write_bytes(parquet_original)
++
++
++@pytest.mark.parametrize("fault,prior_release", [
++    ("evidence-write", False), ("evidence-write", True),
++    ("invalidation-write", False), ("invalidation-write", True),
++    ("copy", False), ("copy", True), ("pointer", False), ("pointer", True),
++    ("promotion", False), ("promotion", True),
++])
++def test_ra2_t17_precommit_faults_never_advance_or_create_pointer(
++        pipe, monkeypatch, fault, prior_release):
++    pointer_path = pipe.root / "data/published/current_release.json"
++    before = None
++    if prior_release:
++        _, _, before = create_current_release(pipe)
++    candidate, _, _ = create_run(pipe, seed=43 if prior_release else 42)
++    if fault == "evidence-write":
++        original = pipeline_module.write_json
++        def fail_report(path, obj):
++            if Path(path).name == "G1.json":
++                raise OSError("injected report write failure")
++            return original(path, obj)
++        monkeypatch.setattr(pipeline_module, "write_json", fail_report)
++        with pytest.raises(pipeline_module.VerificationError):
++            pipe.verify(candidate)
++        manifest, _, _ = pipe.load(candidate)
++        assert manifest["verification"]["status"] == "FAILED"
++        assert set(manifest["verification"]["report_fingerprints"]) == set()
++    elif fault == "invalidation-write":
++        original = pipeline_module.write_json
++        def fail_invalidation(path, obj):
++            if Path(path) == pipe.manifest_path(candidate) and obj.get("verification", {}).get("status") == "IN_PROGRESS":
++                raise OSError("injected invalidation write failure")
++            return original(path, obj)
++        monkeypatch.setattr(pipeline_module, "write_json", fail_invalidation)
++        with pytest.raises(pipeline_module.EvidenceWriteError):
++            pipe.verify(candidate)
++    elif fault == "copy":
++        original = publication.shutil.copytree
++        def fail_copy(src, dst):
++            Path(dst).mkdir(parents=True)
++            raise OSError("injected copy failure")
++        monkeypatch.setattr(publication.shutil, "copytree", fail_copy)
++        fail_publication(pipe, candidate)
++    else:
++        original_replace = publication.os.replace
++        def fail_pointer_replace(src, dst):
++            wanted = ("current_release.json" if fault == "pointer"
++                      else pipe.load(candidate)[0]["dataset_id"])
++            if Path(dst).name == wanted:
++                raise OSError("injected pointer replacement failure")
++            return original_replace(src, dst)
++        monkeypatch.setattr(publication.os, "replace", fail_pointer_replace)
++        fail_publication(pipe, candidate)
++    if before is None:
++        assert not pointer_path.exists()
++    else:
++        assert pointer_path.read_bytes() == before
++
++
++def test_ra2_t18_postcommit_bookkeeping_failure_is_recoverable(pipe, monkeypatch):
++    candidate, _, _ = create_run(pipe)
++    pointer_path = pipe.root / "data/published/current_release.json"
++    original_write = pipeline_module.write_json
++    def fail_manifest(path, obj):
++        if Path(path) == pipe.manifest_path(candidate) and obj.get("publication_outcome") == "COMMITTED":
++            raise OSError("injected final manifest failure")
++        return original_write(path, obj)
++    monkeypatch.setattr(pipeline_module, "write_json", fail_manifest)
++    with pytest.raises(publication.PostCommitBookkeepingError) as error:
++        pipe.publish(candidate)
++    assert error.value.committed is True
++    pointer_before_retry = pointer_path.read_bytes()
++    pointer = json.loads(pointer_before_retry)
++    assert pointer["run_id"] == candidate
++    manifest, _, _ = pipe.load(candidate)
++    assert manifest["publication_status"] == "NOT_PUBLISHED"
++    monkeypatch.setattr(pipeline_module, "write_json", original_write)
++    recovered = pipe.publish(candidate)
++    assert recovered == pointer
++    assert pointer_path.read_bytes() == pointer_before_retry
++    assert pipe.load(candidate)[0]["publication_outcome"] == "COMMITTED"
++
++
++def test_ra2_t19_cli_exit_codes_for_reject_verify_and_bad_config(pipe, monkeypatch, capsys):
++    import cie.orchestration.pipeline as pipeline_mod
++    original_publish = pipeline_mod.publication.publish
++    def reject(*args, **kwargs):
++        raise publication.PublicationError("injected boundary rejection")
++    monkeypatch.setattr(pipeline_mod.publication, "publish", reject)
++    rc = cli.main(["--root", str(pipe.root), "run", "--scenario", "S00", "--seed", "42"])
++    assert rc == 1
++    assert json.loads(capsys.readouterr().out)["publication_outcome"] == "REJECTED"
++    monkeypatch.setattr(pipeline_mod.publication, "publish", original_publish)
++
++    cli_pipe = FoundationPipeline(pipe.root, ROOT / "config")
++    run_id, _, _ = create_run(cli_pipe, seed=43)
++    assert cli.main(["--root", str(pipe.root), "verify", "--run-id", run_id]) == 0
++    assert not (pipe.root / "data/published/current_release.json").exists()
++    assert cli.main(["--root", str(pipe.root), "run", "--scenario", "does-not-exist"]) == 3
++
++
++def test_ra2_t19_legacy_pointer_stays_readable_and_is_not_reported_as_verified(pipe, capsys):
++    pointer = pipe.root / "data/published/current_release.json"
++    pointer.parent.mkdir(parents=True)
++    legacy = json.dumps({"release_id": "REL-x", "run_id": "RUN-x", "dataset_id": "DS-x"})
++    pointer.write_text(legacy, encoding="utf-8")
++    assert cli.main(["--root", str(pipe.root), "releases"]) == 2
++    captured = capsys.readouterr()
++    assert captured.out.strip() == legacy and "LEGACY_UNBOUND" in captured.err
++    assert pointer.read_text(encoding="utf-8") == legacy
++    assert cli.main(["--root", str(pipe.root), "verify", "--run-id",
++                     "RUN-00000000-0000-0000-0000-000000000000"]) == 3
++
++
++def test_ra2_t20_retry_and_readonly_release_lineage_after_reverify(pipe):
++    run_id, _, staging = create_run(pipe, publish=True)
++    pointer_path = pipe.root / "data/published/current_release.json"
++    before = pointer_path.read_bytes()
++    (staging / "dim_product.parquet").unlink()
++    failed = pipe.verify(run_id)
++    assert failed["G1"]["G1-17"]["status"] != "PASS"
++    (staging / "dim_product.parquet").write_bytes(
++        (pipe.root / "data/canonical" / pipe.load(run_id)[0]["dataset_id"] / "dim_product.parquet").read_bytes())
++    reports = pipe.verify(run_id)
++    assert all(pipe.load(run_id)[0]["validation"][g] == "PASS" for g in ("G1", "G2"))
++    assert all(all(item["status"] == "PASS" for item in reports[g].values()) for g in ("G1", "G2"))
++    # The current release still points to its immutable first verification evidence.
++    pointer = json.loads(pointer_path.read_bytes())
++    assert pointer_path.read_bytes() == before
++    assert pipeline_module.validate_release_pointer(pipe.root, pointer) == pointer
++    rows = __import__("cie.consumption", fromlist=["read_published"]).read_published(
++        pipe.root, "fact_transactions", 10)
++    assert len(rows) == 10 and rows[0]["dataset_id"] == pointer["dataset_id"]
++    script = subprocess.run(
++        [sys.executable, "-m", "cie", "--root", str(pipe.root), "releases"],
++        cwd=ROOT, capture_output=True, text=True, check=False)
++    assert script.returncode == 0, script.stderr
++    assert json.loads(script.stdout)["run_id"] == run_id
++
++
++def test_ra2_t22_t23_t24_full_scenarios_repeat_and_consumer_views(pipe):
++    full = FoundationPipeline(pipe.root / "full-scenarios", ROOT / "config")
++    expected = {
++        "S00": (20785, "c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1"),
++        "S01": (20785, "7951f81b7c41351b897928f73204d18f8e88d508e7c77bbbddf10196c1f0a7bc"),
++        "S02": (19544, "a6fa5a05f504a7b022305777da244bdd7e0c9e464012f6ad61a3000a3122df4d"),
++        "S03": (20785, "805497c7248919712176ca9a28604bad9bb85e4f2573e85b2eeb95580c86cd3d"),
++        "S08-A": (21437, "4f52454eee6691fcc8d740771c145ea5d2dfd54576ea49a654216c4381614e33"),
++    }
++    first_s00 = None
++    for scenario, (count, digest) in expected.items():
++        run_id, manifest, _ = create_run(full, scenario=scenario, publish=True)
++        if scenario == "S00":
++            first_s00 = manifest
++        assert manifest["dataset_hash"] == digest
++        assert manifest["dataset_id"] == "DS-" + digest
++        assert manifest["row_counts"]["fact_transactions"] == count
++        passed = [c for gate in ("G1", "G2") for c in json.loads(
++            (full.root / "experiments/results" / run_id / f"{gate}.json").read_text())["checks"].values()
++            if c["status"] == "PASS"]
++        assert len(passed) == 35
++        assert manifest["validation"]["G1"] == manifest["validation"]["G2"] == "PASS"
++        assert all(len(manifest["table_hashes"][t]) == 64 for t in manifest["table_hashes"])
++        if scenario == "S08-A":
++            assert manifest["run_id"] == run_id
++
++    repeated_process = subprocess.run(
++        [sys.executable, "-m", "cie", "--root", str(full.root),
++         "run", "--scenario", "S00", "--seed", "42"],
++        cwd=ROOT, capture_output=True, text=True, check=False)
++    assert repeated_process.returncode == 0, repeated_process.stderr + repeated_process.stdout
++    repeated_summary = json.loads(repeated_process.stdout)
++    repeated_id = repeated_summary["run_id"]
++    repeated = full.load(repeated_id)[0]
++    assert repeated["run_id"] != first_s00["run_id"]
++    for key in ("dataset_id", "dataset_hash", "table_hashes", "config_hash", "ground_truth_hash"):
++        assert repeated[key] == first_s00[key]
++    pointer_path = full.root / "data/published/current_release.json"
++    pointer = json.loads(pointer_path.read_bytes())
++    assert pointer["run_id"] == repeated_id
++    assert pipeline_module.validate_release_pointer(full.root, pointer) == pointer
++    db_path = full.root / "data/canonical" / repeated["dataset_id"] / "foundation.duckdb"
++    import hashlib
++    db_digest = hashlib.sha256(db_path.read_bytes()).hexdigest()
++    pointer_before_query = pointer_path.read_bytes()
++    from cie import consumption
++    rows = consumption.read_published(full.root, "fact_transactions", 25)
++    assert len(rows) == 25
++    assert all(row["dataset_id"] == repeated["dataset_id"] for row in rows)
++    from cie.storage import hashing
++    assert hashing.table_hashes(store.read_published(db_path.parent)) == repeated["table_hashes"]
++    assert hashlib.sha256(db_path.read_bytes()).hexdigest() == db_digest
++    assert pointer_path.read_bytes() == pointer_before_query
++    report = json.loads(
++        (full.root / "experiments/results" / repeated_id / "G1.json").read_text(encoding="utf-8"))
++    assert report["checks"]["G1-17"]["status"] == "PASS"
++    g2 = json.loads(
++        (full.root / "experiments/results" / repeated_id / "G2.json").read_text(encoding="utf-8"))
++    assert g2["checks"]["G2-14"]["status"] == "PASS"
++    assert sum(1 for c in report["checks"].values() if c["status"] == "PASS") == 20
++    assert sum(1 for c in g2["checks"].values() if c["status"] == "PASS") == 15

@@ -1,0 +1,24 @@
+{
+  "F01_publish_with_missing_parquet": {
+    "raised": "PublicationError",
+    "message": "publication eligibility rejected: FileNotFoundError: /tmp/tmp69299yg3/data/staging/RUN-692b996f-45d7-45d2-b518-033f9bde1f81/dim_product.parquet",
+    "pointer_created": false
+  },
+  "F02_empty_check_map": {
+    "returned": "FAIL"
+  },
+  "F02_partial_check_map": {
+    "returned": "FAIL"
+  },
+  "F02_publish_with_missing_gate": {
+    "raised": "PublicationError",
+    "message": "G1 is MISSING"
+  },
+  "F03_reverify_with_missing_parquet": {
+    "returned": "{'verify': 'completed'}",
+    "stored_validation_afterwards": {
+      "G1": "FAIL",
+      "G2": "FAIL"
+    }
+  }
+}

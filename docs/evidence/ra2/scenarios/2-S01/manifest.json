@@ -1,0 +1,86 @@
+{
+  "canonicalization_version": "0.1.0",
+  "completed_at": "2026-12-27T08:09:43.307732+00:00",
+  "config_hash": "5b1cbf92345229755e5ec979b61f8c99b536c4f4053ba5e30b40eb79a2563f1a",
+  "dataset_hash": "7951f81b7c41351b897928f73204d18f8e88d508e7c77bbbddf10196c1f0a7bc",
+  "dataset_id": "DS-7951f81b7c41351b897928f73204d18f8e88d508e7c77bbbddf10196c1f0a7bc",
+  "dependency_lock_hash": "8513b0ff1ee8507dc1825828e8055a6f4048e7af0a51507d2a9d83321f23e296",
+  "engine_version": "0.1.0",
+  "evidence_binding_version": "1.0",
+  "execution_mode": "SYNTHETIC",
+  "git_commit": "dd10f04775a24f142dd36f3099881c5a1e9d8431",
+  "ground_truth_hash": "dcfc39b971121dd9330c3940f6e8dc2842a5432e5626362f06b3ec0acd014935",
+  "manifest_version": "0.1.0",
+  "publication_failure": null,
+  "publication_outcome": "COMMITTED",
+  "publication_status": "PUBLISHED",
+  "random_stream_version": "0.1.0",
+  "release_id": "REL-1cb23245-4ce7-4255-8dc8-61c4abe7506b",
+  "row_counts": {
+    "dim_category": 3,
+    "dim_channel": 2,
+    "dim_customer": 500,
+    "dim_dataset": 1,
+    "dim_date": 1096,
+    "dim_product": 30,
+    "dim_region": 3,
+    "fact_transactions": 20785
+  },
+  "run_id": "RUN-c12449ac-a00b-4de3-a658-13bec37cd3f3",
+  "runtime": {
+    "lock_check": {
+      "mismatches": [],
+      "unpinned_direct": []
+    },
+    "numpy_version": "2.5.5",
+    "packages": {
+      "PyYAML": "6.0.5",
+      "duckdb": "2.0.1",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "pyarrow": "26.0.1",
+      "pydantic": "2.14.4",
+      "streamlit": "1.69.0"
+    },
+    "platform": "Linux-6.18.70-x86_64-with-glibc2.44",
+    "python_version": "3.12.16"
+  },
+  "scenario_id": "S01",
+  "scenario_version": "0.1.0",
+  "seed": 42,
+  "started_at": "2026-12-27T08:09:38.274149+00:00",
+  "storage_backend": "PARQUET_DUCKDB",
+  "table_hashes": {
+    "dim_category": "559fbcef80330a21be22f653a113fc0bd0c772fa92808f3d37944d6da8842d00",
+    "dim_channel": "f08b59ddbe63ae04353668b0aa22d8109448b0f50d8cd489f16b667249426556",
+    "dim_customer": "2c41d8fc314b4cfc38ffa3e5653c0a52c7f3ca6570ef49ac8899fc13c7114a13",
+    "dim_dataset": "f5524fcb06a331b00302bdd62476d763367ec5c2721979d1d3569ddd14a2bab9",
+    "dim_date": "3639a47eeff241e0dda1633dbbe7e09c9a8ac748588440dbd81aec7f56dae9f8",
+    "dim_product": "2bf7668d16cc5dfe069cffa68f10e9b9efb0592213586b03be000adf86d17312",
+    "dim_region": "2fdf3980553ae7eb01c85fdeb5d7f8a71bb6d753034df522b4fbd8c2979d6ff4",
+    "fact_transactions": "fbae4007275ee68da39246a2da685d7f23ea254d46fb108be7502894f82efa17"
+  },
+  "validation": {
+    "G1": "PASS",
+    "G2": "PASS",
+    "G3": "NOT_APPLICABLE",
+    "G4": "NOT_APPLICABLE",
+    "G5": "NOT_APPLICABLE",
+    "G6": "NOT_APPLICABLE"
+  },
+  "verification": {
+    "attempt_id": "d47a21d7-fe07-4ac8-8651-9f8d151110dc",
+    "completed_at": "2026-12-27T08:09:43.341684+00:00",
+    "failure": null,
+    "report_fingerprints": {
+      "G1": "08a8775e3e74d1163f5e10d28cfc7d87bcdae45d42216051185f6aadcf4cd3bf",
+      "G2": "e9eca1e32482cadee4dbd2b8be1100426ea24e61c4462f871bff1629c16507ea"
+    },
+    "report_paths": {
+      "G1": "verification_attempts/d47a21d7-fe07-4ac8-8651-9f8d151110dc/G1.json",
+      "G2": "verification_attempts/d47a21d7-fe07-4ac8-8651-9f8d151110dc/G2.json"
+    },
+    "started_at": "2026-12-27T08:09:39.623321+00:00",
+    "status": "COMPLETE"
+  }
+}

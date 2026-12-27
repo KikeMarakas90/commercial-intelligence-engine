@@ -1,0 +1,20 @@
+{
+  "dataset_hash": "c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+  "dataset_id": "DS-c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+  "engine_version": "0.1.0",
+  "published_at": "2026-12-27T08:10:39.093718+00:00",
+  "release_id": "REL-422c9e44-46e6-453f-ade8-afeb168e5010",
+  "report_fingerprints": {
+    "G1": "4766453a22100eeb055531f347ba85c1dba00f38220c057691f79f2e2ecc9704",
+    "G2": "43022c3a046a6329c2d7d59b66e020dd1d3e692f8236c0228c905f9d03ca0e4f"
+  },
+  "report_paths": {
+    "G1": "verification_attempts/65811f75-fa55-4d06-81ee-fb94bbe1cc53/G1.json",
+    "G2": "verification_attempts/65811f75-fa55-4d06-81ee-fb94bbe1cc53/G2.json"
+  },
+  "run_id": "RUN-63c776d2-8e51-413d-9868-fe8724c5bde1",
+  "validation_profile": "FOUNDATION",
+  "validation_status": "PASS",
+  "verification_attempt_id": "65811f75-fa55-4d06-81ee-fb94bbe1cc53"
+}
+

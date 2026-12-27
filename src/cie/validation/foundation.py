@@ -3,11 +3,23 @@ import json
 import os
 import subprocess
 import sys
+from types import MappingProxyType
 from pathlib import Path
 
 from ..ingestion.validation import FAIL, PASS, SKIP, check_data, result
 from ..storage import duckdb as store
 from ..storage import hashing
+
+GATE_REGISTRY = MappingProxyType({
+    "G1": tuple(f"G1-{i:02d}" for i in range(1, 21)),
+    "G2": tuple(f"G2-{i:02d}" for i in range(1, 16)),
+})
+GATE_STATUSES = frozenset((PASS, FAIL, SKIP))
+
+
+class GateRegistryError(ValueError):
+    pass
+
 
 def annotate(checks: dict, composite: bool, fixture_version: str) -> dict:
     """Scope and evidence type of each G2 result (CIE-IDR-001, D03)."""
@@ -24,9 +36,66 @@ def annotate(checks: dict, composite: bool, fixture_version: str) -> dict:
     return checks
 
 
-def gate_status(checks: dict) -> str:
-    states = {c["status"] for c in checks.values()}
-    return FAIL if FAIL in states else SKIP if SKIP in states else PASS
+def validate_gate_checks(checks: dict, gate: str) -> str:
+    """Validate a supplied report against the immutable mandatory gate registry."""
+    if gate not in GATE_REGISTRY:
+        raise GateRegistryError(f"unknown gate: {gate}")
+    if not isinstance(checks, dict):
+        raise GateRegistryError(f"{gate} checks must be an object")
+    required = set(GATE_REGISTRY[gate])
+    supplied = set(checks)
+    missing = sorted(required - supplied)
+    unexpected = sorted(supplied - required)
+    if missing or unexpected:
+        detail = []
+        if missing:
+            detail.append("missing " + ",".join(missing))
+        if unexpected:
+            detail.append("unexpected " + ",".join(unexpected))
+        raise GateRegistryError(f"{gate} registry mismatch: {'; '.join(detail)}")
+
+    states = set()
+    for check_id in GATE_REGISTRY[gate]:
+        entry = checks[check_id]
+        if not isinstance(entry, dict):
+            raise GateRegistryError(f"{check_id} entry must be an object")
+        if gate == "G2" and entry.get("check_id") != check_id:
+            raise GateRegistryError(f"{check_id} check_id is missing or inconsistent")
+        if "check_id" in entry and entry["check_id"] != check_id:
+            raise GateRegistryError(f"{check_id} check_id is inconsistent")
+        if gate == "G2":
+            fields = ["verification_scope", "evidence_type"]
+            if int(check_id[-2:]) in (9, 11, 12, 13):
+                fields.append("fixture_version")
+            if any(not isinstance(entry.get(f), str) or not entry[f] for f in fields):
+                raise GateRegistryError(f"{check_id} evidence metadata is incomplete")
+        status = entry.get("status")
+        if not isinstance(status, str) or status not in GATE_STATUSES:
+            raise GateRegistryError(f"{check_id} has invalid status: {status!r}")
+        violations = entry.get("violations")
+        if status == SKIP:
+            if violations is not None and (
+                    isinstance(violations, bool) or not isinstance(violations, int) or violations < 0):
+                raise GateRegistryError(f"{check_id} has invalid violation count")
+        elif isinstance(violations, bool) or not isinstance(violations, int) or violations < 0:
+            raise GateRegistryError(f"{check_id} has invalid violation count")
+        elif status == PASS and violations != 0:
+            raise GateRegistryError(f"{check_id} is PASS with nonzero violations")
+        states.add(status)
+
+    if FAIL in states:
+        return FAIL
+    if SKIP in states:
+        return SKIP
+    return PASS
+
+
+def gate_status(checks: dict, gate: str) -> str:
+    """Aggregate a complete known gate; malformed input can never aggregate to PASS."""
+    try:
+        return validate_gate_checks(checks, gate)
+    except GateRegistryError:
+        return FAIL
 
 
 def skipped(reason: str) -> dict:
@@ -38,7 +107,9 @@ def load_candidate(directory: Path, dataset_id: str) -> dict:
     out = {}
     for name in hashing.TABLES:
         path = directory / f"{name}.canon.jsonl"
-        rows = hashing.parse_payload(name, path.read_bytes()) if path.is_file() else []
+        if not path.is_file():
+            raise FileNotFoundError(path)
+        rows = hashing.parse_payload(name, path.read_bytes())
         out[name] = [{"dataset_id": dataset_id, **r} for r in rows]
     return out
 
@@ -46,31 +117,82 @@ def load_candidate(directory: Path, dataset_id: str) -> dict:
 def candidate_intact(directory: Path, manifest: dict) -> list[str]:
     """Names of persisted assets whose bytes differ from the manifest."""
     bad = []
-    for name, digest in manifest["table_hashes"].items():
+    expected = manifest.get("table_hashes", {})
+    if not isinstance(expected, dict) or set(expected) != set(hashing.TABLES):
+        return ["table_hash_registry"]
+    for name in hashing.TABLES:
+        digest = expected[name]
         path = directory / f"{name}.canon.jsonl"
-        if not path.is_file() or hashing.sha256(path.read_bytes()) != digest:
+        try:
+            intact = path.is_file() and hashing.sha256(path.read_bytes()) == digest
+        except OSError:
+            intact = False
+        if not intact:
             bad.append(name)
     return bad
 
 
-def _storage_hashes_match(tables_on_disk: dict, manifest: dict, dataset_id: str) -> bool:
-    ids_ok = all(r["dataset_id"] == dataset_id for rows in tables_on_disk.values() for r in rows)
-    return ids_ok and hashing.table_hashes(tables_on_disk) == manifest["table_hashes"]
+def _storage_errors(directory: Path, manifest: dict) -> list[str]:
+    """Check the candidate's JSONL, Parquet, canonical DB tables and consumer views."""
+    if not store.available():
+        return ["DuckDB and PyArrow are required"]
+    dataset_id = manifest.get("dataset_id")
+    expected_hashes = manifest.get("table_hashes")
+    expected_counts = manifest.get("row_counts")
+    if not isinstance(expected_hashes, dict) or set(expected_hashes) != set(hashing.TABLES):
+        return ["manifest table hash registry is incomplete"]
+    if not isinstance(expected_counts, dict) or set(expected_counts) != set(hashing.TABLES):
+        return ["manifest row count registry is incomplete"]
+    errors = []
+
+    def compare(label: str, tables: dict) -> None:
+        if set(tables) != set(hashing.TABLES):
+            errors.append(f"{label}: table registry mismatch")
+            return
+        if any(row.get("dataset_id") != dataset_id
+               for rows in tables.values() for row in rows):
+            errors.append(f"{label}: dataset_id mismatch")
+        counts = {name: len(tables[name]) for name in hashing.TABLES}
+        if counts != expected_counts:
+            errors.append(f"{label}: row counts mismatch")
+        hashes = hashing.table_hashes(tables)
+        if hashes != expected_hashes:
+            errors.append(f"{label}: logical table hashes mismatch")
+        if hashing.dataset_hash(hashes) != manifest.get("dataset_hash"):
+            errors.append(f"{label}: dataset hash mismatch")
+
+    try:
+        canonical = load_candidate(directory, dataset_id)
+        jsonl_hashes = hashing.table_hashes(canonical)
+        for name in hashing.TABLES:
+            payload_path = directory / f"{name}.canon.jsonl"
+            if hashing.sha256(payload_path.read_bytes()) != expected_hashes[name]:
+                errors.append(f"{name}: canonical payload bytes mismatch")
+        compare("canonical JSONL", canonical)
+        compare("Parquet", store.read_parquet(directory))
+        compare("DuckDB canonical", store.read_duckdb(directory))
+        compare("DuckDB published views", store.read_published(directory))
+        if hashing.dataset_hash(jsonl_hashes) != manifest.get("dataset_hash"):
+            errors.append("canonical JSONL: dataset hash mismatch")
+    except Exception as exc:
+        errors.append(f"{type(exc).__name__}: {exc}")
+    return errors
 
 
 def g1(directory: Path, manifest: dict, cfg) -> dict:
     checks = check_data(load_candidate(directory, manifest["dataset_id"]), manifest["dataset_id"], cfg)
     if store.available():
-        same = all(_storage_hashes_match(reader(directory), manifest, manifest["dataset_id"])
-                   for reader in (store.read_parquet, store.read_duckdb))
-        checks["G1-17"] = result(0 if same else 1)
+        errors = _storage_errors(directory, manifest)
+        checks["G1-17"] = result(len(errors), "; ".join(errors))
     else:
         checks["G1-17"] = skipped("duckdb/pyarrow not installed")
     provenance = (manifest["config_hash"] == hashing.sha256(hashing.canonical_json(cfg.model_dump(mode="json")))
                   and manifest["dataset_id"] == "DS-" + manifest["dataset_hash"])
     checks["G1-19"] = result(0 if provenance else 1)
     broken = candidate_intact(directory, manifest)
-    consistent = hashing.dataset_hash(manifest["table_hashes"]) == manifest["dataset_hash"]
+    hashes = manifest.get("table_hashes", {})
+    consistent = (set(hashes) == set(hashing.TABLES)
+                  and hashing.dataset_hash(hashes) == manifest.get("dataset_hash"))
     checks["G1-20"] = result(len(broken) + (not consistent), ",".join(broken))
     return dict(sorted(checks.items()))
 
@@ -115,7 +237,15 @@ def g2(directory: Path, manifest: dict, cfg) -> dict:
     reordered = {n: rows[::-1] for n, rows in load_candidate(directory, manifest["dataset_id"]).items()}
     checks["G2-10"] = same(hashing.table_hashes(reordered), hashes)
     if store.available():
-        checks["G2-14"] = same(hashing.table_hashes(store.read_parquet(directory)), hashes)
+        try:
+            parquet = store.read_parquet(directory)
+            ids_ok = all(row.get("dataset_id") == manifest["dataset_id"]
+                         for rows in parquet.values() for row in rows)
+            checks["G2-14"] = same(
+                (hashing.table_hashes(parquet), ids_ok),
+                (hashes, True))
+        except Exception as exc:
+            checks["G2-14"] = result(1, f"{type(exc).__name__}: {exc}")
     else:
         checks["G2-14"] = skipped("duckdb/pyarrow not installed")
     rt = manifest["runtime"]

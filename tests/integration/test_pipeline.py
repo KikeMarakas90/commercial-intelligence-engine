@@ -54,20 +54,18 @@ def test_ft023_ineligible_run_blocks_publication(run, gate, status):
 
 
 def test_ft024_failed_publication_preserves_previous_release(run, monkeypatch):
-    """Publication mechanics only: gate statuses are forced in memory."""
+    """A fully verified real-storage run must not replace the prior release on I/O failure."""
     pipe, run_id = run
-    manifest, _, staging = pipe.load(run_id)
-    manifest["validation"].update(G1="PASS", G2="PASS")
-    manifest["storage_backend"] = "PARQUET_DUCKDB"
-    publication.publish(pipe.root, manifest, staging)
+    pipe.publish(run_id)
     pointer = pipe.root / "data/published/current_release.json"
     before = pointer.read_bytes()
+    second = pipe.run("S00", 43, publish=False)
 
     def broken(*_):
         raise OSError("disk failure")
     monkeypatch.setattr(os, "replace", broken)
     with pytest.raises(publication.PublicationError):
-        publication.publish(pipe.root, manifest, staging)
+        pipe.publish(second)
     assert pointer.read_bytes() == before
     pointer.unlink()
 

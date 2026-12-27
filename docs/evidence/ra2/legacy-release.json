@@ -1,0 +1,10 @@
+{
+  "release_id": "REL-bc938988-b3f9-4310-93c7-35c6481799c5",
+  "dataset_id": "DS-c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+  "run_id": "RUN-4463b03f-e5fc-4c4d-bc1f-332e5f70f147",
+  "engine_version": "0.1.0",
+  "dataset_hash": "c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+  "published_at": "2026-12-27T05:10:21.802560+00:00",
+  "validation_profile": "FOUNDATION",
+  "validation_status": "PASS"
+}
