@@ -1,0 +1,13 @@
+# CSL dark palette. Launch from the repository root so this file applies.
+[theme]
+base = "dark"
+backgroundColor = "#101820"
+secondaryBackgroundColor = "#1B2834"
+textColor = "#E8EEF4"
+primaryColor = "#43C6B5"
+orangeColor = "#E7B45D"
+yellowColor = "#E7B45D"
+redColor = "#E76C77"
+
+[client]
+toolbarMode = "minimal"
