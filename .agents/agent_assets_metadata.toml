@@ -28,3 +28,17 @@ mtime_ms = 1798412009131
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:99e6a66b-efc0-492d-8f5b-a3981528315d/ba40d16b-f280-4933-a57a-ac9b71e2637e/d9405170-c5c4-42b0-8ea0-7fd4a362df58"
 storage_version_token = "1798412015743802"
 content_type = "text/markdown"
+
+[[outputs]]
+id = "-_g6wPp7WW09Dy0gozLJo"
+uri = "file://generated-artifacts/vis-001/CIE-VIS-IMP-001_RVS_evidence.zip"
+type = "unspecified"
+title = "CIE-VIS-IMP-001 RVS evidence package"
+description = "Complete evidence bundle: test logs, JUnit XML, screenshots, browser checks, scenario comparisons, integrity records, limitations and per-file checksums."
+logical_id = "ca5049e7-7df6-474d-a910-1b8f05b24ac2"
+content_hash = "sha256:2c8a7b1e87131bc9078ddf4e20e0d1539b70636ad84ac46bd5a963326adc0d96"
+size = 2294915
+mtime_ms = 1798414495975
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:99e6a66b-efc0-492d-8f5b-a3981528315d/ca5049e7-7df6-474d-a910-1b8f05b24ac2/8fdc4e43-0080-42a1-abb4-2775a6fadd00"
+storage_version_token = "1798414503051054"
+content_type = "application/octet-stream"
