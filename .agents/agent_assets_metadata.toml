@@ -14,3 +14,17 @@ mtime_ms = 1798348268967
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:99e6a66b-efc0-492d-8f5b-a3981528315d/3c720dc2-0329-499f-9d57-b7f97288ca45/72f78dee-9959-4975-ad01-7c64e0e87df2"
 storage_version_token = "1798348280739431"
 content_type = "text/csv"
+
+[[outputs]]
+id = "jGQH76B03NshONocjD1XE"
+uri = "file://docs/evidence/vis-001/README.md"
+type = "text"
+title = "CIE-VIS-IMP-001 evidence summary"
+description = "Results, acceptance matrix, behavior to review and deviations."
+logical_id = "ba40d16b-f280-4933-a57a-ac9b71e2637e"
+content_hash = "sha256:196ae41ff82bacf6914829a69d7a4df38c723e5e068fb605ed2b6e9fcc29d795"
+size = 3373
+mtime_ms = 1798412009131
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:99e6a66b-efc0-492d-8f5b-a3981528315d/ba40d16b-f280-4933-a57a-ac9b71e2637e/d9405170-c5c4-42b0-8ea0-7fd4a362df58"
+storage_version_token = "1798412015743802"
+content_type = "text/markdown"
