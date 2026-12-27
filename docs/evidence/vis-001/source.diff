@@ -1,0 +1,1200 @@
+diff --git a/.streamlit/config.toml b/.streamlit/config.toml
+new file mode 100644
+index 0000000..472df9c
+--- /dev/null
++++ b/.streamlit/config.toml
+@@ -0,0 +1,13 @@
++# CSL dark palette. Launch from the repository root so this file applies.
++[theme]
++base = "dark"
++backgroundColor = "#101820"
++secondaryBackgroundColor = "#1B2834"
++textColor = "#E8EEF4"
++primaryColor = "#43C6B5"
++orangeColor = "#E7B45D"
++yellowColor = "#E7B45D"
++redColor = "#E76C77"
++
++[client]
++toolbarMode = "minimal"
+diff --git a/dashboard/app.py b/dashboard/app.py
+index 0f55975..b66cd9c 100644
+--- a/dashboard/app.py
++++ b/dashboard/app.py
+@@ -1,62 +1,53 @@
+-"""Foundation Explorer: read-only view of persisted evidence. No economic logic."""
+-import json
++"""CIE visualization foundation: navigation over persisted evidence. No economic logic."""
++import os
+ import sys
++from functools import partial
+ from pathlib import Path
+ 
+ import streamlit as st
+ 
+-ROOT = Path(__file__).resolve().parents[1]
+-sys.path.insert(0, str(ROOT / "src"))
+-
+-from cie import consumption  # noqa: E402
+-from cie.contracts import TABLES  # noqa: E402
+-
+-st.set_page_config(page_title="CIE Foundation Explorer", layout="wide")
+-st.title("CIE · Computational Foundation v0.1.0")
+-
+-
+-def read(path: Path):
+-    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else None
+-
+-
+-manifests = sorted((read(p) for p in (ROOT / "experiments/manifests").glob("RUN-*.json")),
+-                   key=lambda m: m["started_at"], reverse=True)
+-if not manifests:
+-    st.info("NOT_EXECUTED — no persisted runs. Use: python -m cie run --scenario S00 --seed 42")
+-    st.stop()
+-
+-run_id = st.selectbox("Run", [m["run_id"] for m in manifests])
+-m = next(x for x in manifests if x["run_id"] == run_id)
+-results = ROOT / "experiments/results" / run_id
+-config_tab, data_tab, history, gates, provenance = st.tabs(
+-    ["Configuration", "Dataset Explorer", "Run History", "Validation Center", "Provenance"])
+-
+-with config_tab:
+-    st.json(read(results / "resolved_config.json"))
+-with data_tab:
+-    # Observable canonical assets only, never ground truth.
+-    release = consumption.current_release(ROOT)
+-    st.subheader("Published release")
+-    if release:
+-        st.caption(f"{release['dataset_id']} · run {release['run_id']} · read-only, first 500 rows")
+-        name = st.selectbox("Table", list(TABLES))
+-        st.dataframe(consumption.read_published(ROOT, name))
+-    else:
+-        st.info("No published release.")
+-    with st.expander("Inspect the selected run's CANDIDATE data (not a published release)"):
+-        directory = ROOT / "data/staging" / run_id
+-        names = sorted(p.name.removesuffix(".canon.jsonl") for p in directory.glob("*.canon.jsonl"))
+-        if names:
+-            candidate = st.selectbox("Candidate table", names)
+-            with (directory / f"{candidate}.canon.jsonl").open(encoding="utf-8") as fh:
+-                st.dataframe([json.loads(line) for _, line in zip(range(500), fh)])
+-with history:
+-    st.dataframe(consumption.run_history(ROOT, manifests))
+-with gates:
+-    for gate in ("G1", "G2"):
+-        report = read(results / f"{gate}.json")
+-        st.subheader(f"{gate}: {report['status'] if report else 'NOT_EXECUTED'}")
+-        if report:
+-            st.dataframe([{"check": k, **v} for k, v in report["checks"].items()])
+-with provenance:
+-    st.json(m)
++HERE = Path(__file__).resolve().parent
++PROJECT = HERE.parent
++sys.path[:0] = [p for p in (str(PROJECT / "src"), str(HERE)) if p not in sys.path]
++
++from views import assurance, commercial, lab  # noqa: E402
++
++# CIE_UI_ROOT points the read-only UI at another evidence root (isolated tests).
++ROOT = Path(os.environ.get("CIE_UI_ROOT") or PROJECT)
++
++st.set_page_config(page_title="Commercial Intelligence Engine", layout="wide")
++
++
++def page(function, title, path, **kwargs):
++    return st.Page(function, title=title, url_path=path, **kwargs)
++
++
++def bound(function, *args):
++    wrapper = partial(function, *args)
++    wrapper.__name__ = function.__name__
++    return wrapper
++
++
++validation = page(bound(assurance.validation_center, ROOT), "VIS-08 Validation Center",
++                  "validation-center")
++navigation = st.navigation({
++    "Commercial Intelligence": [
++        page(commercial.performance, "VIS-01 Performance Overview", "performance"),
++        page(commercial.attribution, "VIS-02 Economic Attribution", "attribution"),
++        page(commercial.customers, "VIS-03 Customer Dynamics", "customers"),
++        page(commercial.drift, "VIS-04 Drift & Signal Observatory", "drift"),
++    ],
++    "Experimental Lab": [
++        page(bound(lab.scenario_lab, ROOT), "VIS-05 Scenario Lab", "scenario-lab"),
++        page(bound(lab.comparison, ROOT), "VIS-06 Experiment Comparison", "comparison"),
++    ],
++    "System Assurance": [
++        page(bound(assurance.explorer, ROOT, validation), "VIS-07 Foundation Explorer",
++             "foundation-explorer", default=True),
++        validation,
++    ],
++}, expanded=True)
++
++st.caption("COMMERCIAL INTELLIGENCE ENGINE · foundation 0.1.0 · local synthetic environment · "
++           "read-only · not certified")
++navigation.run()
+diff --git a/dashboard/ui/__init__.py b/dashboard/ui/__init__.py
+new file mode 100644
+index 0000000..ede63e9
+--- /dev/null
++++ b/dashboard/ui/__init__.py
+@@ -0,0 +1 @@
++"""Presentation package for the CIE visualization foundation."""
+diff --git a/dashboard/ui/context.py b/dashboard/ui/context.py
+new file mode 100644
+index 0000000..d273864
+--- /dev/null
++++ b/dashboard/ui/context.py
+@@ -0,0 +1,358 @@
++"""VIS context v0.1.0: read-only adapter over C15 and persisted run evidence.
++
++No Streamlit and no analytical logic here. Nothing in this module writes, and
++nothing reads experiments/ground_truth.
++"""
++import hashlib
++import itertools
++import re
++from dataclasses import dataclass, field
++from pathlib import Path
++
++from cie import config, consumption
++from cie.contracts import SCHEMA_VERSION, TABLES
++from cie.orchestration.pipeline import strict_json_loads, validate_release_pointer
++from cie.storage import hashing
++from cie.validation import foundation
++
++CONTEXT_VERSION = "0.1.0"
++PREVIEW_LIMIT = 500
++
++AVAILABLE = "AVAILABLE"
++UNAVAILABLE = "UNAVAILABLE"
++NOT_APPLICABLE = "NOT_APPLICABLE"
++NOT_IMPLEMENTED = "NOT_IMPLEMENTED"
++NOT_VALIDATED = "NOT_VALIDATED"
++ERROR = "ERROR"
++
++PUBLISHED = "PUBLISHED"
++RUN_INSPECTION = "RUN_INSPECTION"
++EXPERIMENT_COMPARISON = "EXPERIMENT_COMPARISON"
++
++GATES = ("G1", "G2")
++FUTURE_GATES = ("G3", "G4", "G5", "G6")
++
++_RUN_ID = re.compile(r"RUN-[0-9a-fA-F-]{36}")
++_DATASET_ID = re.compile(r"DS-[0-9a-f]{64}")
++_ATTEMPT_ID = re.compile(r"[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
++
++
++class ReadError(Exception):
++    """A controlled read, parse, identity or evidence failure."""
++
++
++def safe_run_id(value) -> bool:
++    return isinstance(value, str) and bool(_RUN_ID.fullmatch(value))
++
++
++def _inside(root: Path, *parts: str) -> Path:
++    """A path under root; symlinks or separators that escape it are rejected."""
++    path = Path(root).joinpath(*parts)
++    if not path.resolve().is_relative_to(Path(root).resolve()):
++        raise ReadError("path escapes the project root")
++    return path
++
++
++def _read_object(path: Path) -> tuple[dict, bytes]:
++    try:
++        raw = path.read_bytes()
++        value = strict_json_loads(raw, path.name)
++    except FileNotFoundError:
++        raise ReadError(f"{path.name} is missing") from None
++    except (OSError, ValueError, RecursionError) as exc:
++        raise ReadError(f"{path.name} is unreadable or malformed: {type(exc).__name__}") from None
++    if not isinstance(value, dict):
++        raise ReadError(f"{path.name} is not a JSON object")
++    return value, raw
++
++
++def make_context(source_mode: str, view: str, **values) -> dict:
++    """Every context carries every field; unsupported ones stay NOT_APPLICABLE."""
++    context = {"context_version": CONTEXT_VERSION, "source_mode": source_mode, "view": view}
++    for key in ("dataset_id", "run_id", "release_id", "scenario_id", "seed",
++                "verification_attempt_id", "validation_status", "validation_profile",
++                "engine_version", "schema_version", "published_at", "evidence_cutoff"):
++        context[key] = values.get(key)
++    context["scope"] = values.get("scope", "Whole dataset")
++    for key in ("baseline_period", "current_period", "product_scope", "customer_scope",
++                "geography_scope", "channel_scope", "metric_version"):
++        context[key] = NOT_APPLICABLE
++    return context
++
++
++# --- runs ---------------------------------------------------------------------
++
++def load_runs(root: Path) -> tuple[list[dict], list[str]]:
++    """Readable manifests, newest first, plus an explicit list of unreadable ones."""
++    runs, errors = [], []
++    for path in sorted((Path(root) / "experiments" / "manifests").glob("RUN-*.json")):
++        try:
++            if not safe_run_id(path.stem):
++                raise ReadError(f"{path.name}: unsafe run id")
++            manifest, _ = _read_object(_inside(root, "experiments", "manifests", path.name))
++            if manifest.get("run_id") != path.stem:
++                raise ReadError(f"{path.name}: run_id does not match the file name")
++            for key in ("validation", "verification"):
++                if not isinstance(manifest.get(key, {}), dict):
++                    raise ReadError(f"{path.name}: {key} is malformed")
++            runs.append(manifest)
++        except ReadError as exc:
++            errors.append(str(exc))
++    runs.sort(key=lambda m: str(m.get("started_at")), reverse=True)
++    return runs, errors
++
++
++def run_config(root: Path, manifest: dict) -> dict:
++    """The run's persisted resolved configuration, checked against its manifest hash."""
++    run_id = manifest.get("run_id")
++    if not safe_run_id(run_id):
++        raise ReadError("unsafe run id")
++    raw, _ = _read_object(_inside(root, "experiments", "results", run_id, "resolved_config.json"))
++    try:
++        resolved = config.build(raw).model_dump(mode="json")
++    except Exception as exc:
++        raise ReadError(f"resolved configuration is invalid: {type(exc).__name__}") from None
++    if hashing.sha256(hashing.canonical_json(resolved)) != manifest.get("config_hash"):
++        raise ReadError("resolved configuration does not match the manifest hash")
++    return resolved
++
++
++def run_context(manifest: dict, pointer_run_id: str | None, view: str,
++                mode: str = RUN_INSPECTION) -> dict:
++    verification = manifest.get("verification") or {}
++    validation = manifest.get("validation") or {}
++    stored = ", ".join(f"{g} {validation.get(g, 'NOT_EXECUTED')}" for g in GATES)
++    if verification.get("status") != "COMPLETE":
++        stored = f"{NOT_VALIDATED} (stored {stored})"
++    context = make_context(
++        mode, view,
++        dataset_id=manifest.get("dataset_id"), run_id=manifest.get("run_id"),
++        scenario_id=manifest.get("scenario_id"), seed=manifest.get("seed"),
++        verification_attempt_id=verification.get("attempt_id"),
++        validation_status=stored,
++        validation_profile="FOUNDATION",
++        engine_version=manifest.get("engine_version"),
++        evidence_cutoff=verification.get("completed_at") or manifest.get("completed_at"),
++    )
++    context["verification_state"] = verification.get("status", "LEGACY_UNBOUND")
++    context["publication_status"] = manifest.get("publication_status")
++    context["is_current_release"] = (pointer_run_id is not None
++                                     and manifest.get("run_id") == pointer_run_id)
++    return context
++
++
++# --- evidence -----------------------------------------------------------------
++
++@dataclass
++class GateEvidence:
++    gate: str
++    availability: str
++    status: str = "NOT_EXECUTED"      # stored validation state, never inferred
++    detail: str = ""
++    checks: list = field(default_factory=list)
++    attempt_id: str | None = None
++    fingerprint: str | None = None
++    path: str | None = None
++
++
++def _report(root: Path, run_id: str, gate: str, relative: str, composite: bool):
++    report, raw = _read_object(_inside(root, "experiments", "results", run_id, relative))
++    try:
++        aggregate = foundation.validate_gate_checks(report.get("checks"), gate, composite=composite)
++    except foundation.GateRegistryError as exc:
++        raise ReadError(f"{gate} registry rejected: {exc}") from None
++    if report.get("gate") != gate or report.get("run_id") != run_id:
++        raise ReadError(f"{gate} report belongs to another run or gate")
++    if report.get("status") != aggregate:
++        raise ReadError(f"{gate} report status disagrees with its checks")
++    return report, raw, aggregate
++
++
++def _rows(report: dict) -> list[dict]:
++    entries = sorted(report["checks"].items())
++    keys = ["violations", "detail"]
++    # Evidence metadata is part of the G2 contract only.
++    keys += [k for k in ("verification_scope", "evidence_type", "fixture_version")
++             if any(k in entry for _, entry in entries)]
++
++    def text(entry, key):
++        if entry.get(key) is not None:
++            return str(entry[key])
++        return "" if key == "detail" else NOT_APPLICABLE
++
++    return [{"check": check, "status": entry.get("status"), **{k: text(entry, k) for k in keys}}
++            for check, entry in entries]
++
++
++def latest_evidence(root: Path, manifest: dict) -> tuple[dict, list[GateEvidence]]:
++    """The selected run's latest verification attempt (not the published proof).
++
++    Checks report fingerprints and lineage; does not re-check storage.
++    """
++    run_id = manifest.get("run_id")
++    verification = manifest.get("verification")
++    summary = {"state": "LEGACY_UNBOUND", "failure": None, "attempt_id": None}
++    if verification:
++        summary = {"state": verification.get("status", "NOT_EXECUTED"),
++                   "failure": verification.get("failure"),
++                   "attempt_id": verification.get("attempt_id")}
++    if not safe_run_id(run_id):
++        return summary, [GateEvidence(g, ERROR, detail="unsafe run id") for g in GATES]
++    if verification and summary["state"] != "COMPLETE":
++        # Aliases may belong to another attempt, so none are shown.
++        return summary, [GateEvidence(g, NOT_VALIDATED, detail="latest verification did not complete",
++                                      attempt_id=summary["attempt_id"]) for g in GATES]
++    try:
++        cfg = run_config(root, manifest)
++    except ReadError as exc:
++        return summary, [GateEvidence(g, ERROR, detail=str(exc)) for g in GATES]
++    composite = bool(cfg["scenario"]["interventions"])
++    out = []
++    for gate in GATES:
++        try:
++            if not verification:
++                relative = f"{gate}.json"
++                if not _inside(root, "experiments", "results", run_id, relative).is_file():
++                    out.append(GateEvidence(gate, UNAVAILABLE, detail="no persisted report"))
++                    continue
++                report, _, status = _report(root, run_id, gate, relative, composite)
++                out.append(GateEvidence(
++                    gate, NOT_VALIDATED, status, "legacy report, not bound to an attempt",
++                    _rows(report), path=relative))
++                continue
++            attempt = summary["attempt_id"]
++            if not isinstance(attempt, str) or not _ATTEMPT_ID.fullmatch(attempt):
++                raise ReadError("verification attempt id is malformed")
++            relative = f"verification_attempts/{attempt}/{gate}.json"
++            if (verification.get("report_paths") or {}).get(gate) != relative:
++                raise ReadError(f"{gate} report path is inconsistent")
++            report, raw, status = _report(root, run_id, gate, relative, composite)
++            digest = hashlib.sha256(raw).hexdigest()
++            if digest != (verification.get("report_fingerprints") or {}).get(gate):
++                raise ReadError(f"{gate} report fingerprint mismatch")
++            if (report.get("verification_attempt_id") != attempt
++                    or (report.get("binding") or {}).get("dataset_id") != manifest.get("dataset_id")
++                    or (manifest.get("validation") or {}).get(gate) != status):
++                raise ReadError(f"{gate} report does not match the manifest")
++            out.append(GateEvidence(gate, AVAILABLE, status, "bound to the latest attempt",
++                                    _rows(report), attempt, digest, relative))
++        except (ReadError, AttributeError, TypeError) as exc:
++            out.append(GateEvidence(gate, ERROR, detail=str(exc)))
++    return summary, out
++
++
++# --- published release --------------------------------------------------------
++
++@dataclass
++class Published:
++    availability: str
++    message: str
++    context: dict
++    pointer: dict | None = None
++    manifest: dict | None = None
++    rows: list | None = None
++    evidence: list = field(default_factory=list)
++
++
++def _pointer_path(root: Path) -> Path:
++    return Path(root) / "data" / "published" / "current_release.json"
++
++
++def _pointer_bytes(root: Path) -> bytes | None:
++    try:
++        return _pointer_path(root).read_bytes()
++    except FileNotFoundError:
++        return None
++
++
++def pointer_run_id(root: Path) -> str | None:
++    """Only for the historical 'is current' marker; says nothing about validity."""
++    try:
++        pointer, _ = _read_object(_pointer_path(root))
++    except ReadError:
++        return None
++    run_id = pointer.get("run_id")
++    return run_id if safe_run_id(run_id) else None
++
++
++def published(root: Path, view: str, table: str | None = None) -> Published:
++    """One coherent snapshot: resolve the pointer once, validate, read, re-compare."""
++    context = make_context(PUBLISHED, view)
++
++    def failed(availability, message):
++        return Published(availability, message, make_context(PUBLISHED, view))
++
++    if table is not None and table not in TABLES:
++        return failed(ERROR, "unknown table")
++    try:
++        before = _pointer_bytes(root)
++        if before is None:
++            return failed(UNAVAILABLE, "No published release.")
++        pointer, _ = _read_object(_pointer_path(root))
++        run_id, dataset_id = pointer.get("run_id"), pointer.get("dataset_id")
++        if (not safe_run_id(run_id) or not isinstance(dataset_id, str)
++                or not _DATASET_ID.fullmatch(dataset_id)):
++            raise ReadError("release pointer identity is malformed")
++        _inside(root, "data", "canonical", dataset_id, "foundation.duckdb")
++        manifest, _ = _read_object(_inside(root, "experiments", "manifests", f"{run_id}.json"))
++        if manifest.get("run_id") != run_id or manifest.get("dataset_id") != dataset_id:
++            raise ReadError("release pointer and manifest identity disagree")
++
++        legacy = "verification_attempt_id" not in pointer
++        if not legacy:
++            validate_release_pointer(Path(root), pointer)
++
++        evidence = []
++        if not legacy:
++            cfg = run_config(root, manifest)
++            for gate in GATES:
++                relative = pointer["report_paths"][gate]
++                report, raw, status = _report(
++                    root, run_id, gate, relative, bool(cfg["scenario"]["interventions"]))
++                digest = hashlib.sha256(raw).hexdigest()
++                if digest != pointer["report_fingerprints"][gate]:
++                    raise ReadError(f"published {gate} fingerprint mismatch")
++                evidence.append(GateEvidence(
++                    gate, AVAILABLE, status, "immutable proof bound to this release",
++                    _rows(report), pointer["verification_attempt_id"], digest, relative))
++        rows = None if table is None else consumption.read_published(Path(root), table, PREVIEW_LIMIT)
++
++        if _pointer_bytes(root) != before:
++            return failed(UNAVAILABLE, "The release changed while it was being read. Reload to continue.")
++    except Exception as exc:  # fail closed: any read failure is an ERROR, never empty data
++        reason = getattr(exc, "reason", None) or (str(exc) if isinstance(exc, ReadError)
++                                                  else type(exc).__name__)
++        return failed(ERROR, f"Published release could not be read or verified: {reason}")
++
++    context.update(
++        dataset_id=dataset_id, run_id=run_id, release_id=pointer.get("release_id"),
++        scenario_id=manifest.get("scenario_id"), seed=manifest.get("seed"),
++        verification_attempt_id=pointer.get("verification_attempt_id"),
++        validation_status=NOT_VALIDATED if legacy else pointer.get("validation_status"),
++        validation_profile=pointer.get("validation_profile"),
++        engine_version=pointer.get("engine_version"), schema_version=SCHEMA_VERSION,
++        published_at=pointer.get("published_at"), evidence_cutoff=pointer.get("published_at"),
++    )
++    if legacy:
++        return Published(
++            NOT_VALIDATED,
++            "LEGACY_UNBOUND: this release predates evidence binding; its lineage is not verified.",
++            context, pointer, manifest, rows)
++    return Published(AVAILABLE, "Release lineage and stored G1/G2 proof verified read-only.",
++                     context, pointer, manifest, rows, evidence)
++
++
++# --- candidate preview (assurance only) ---------------------------------------
++
++def candidate_rows(root: Path, run_id: str, table: str) -> list[dict]:
++    if not safe_run_id(run_id) or table not in TABLES:
++        raise ReadError("unsafe run id or unknown table")
++    path = _inside(root, "data", "staging", run_id, f"{table}.canon.jsonl")
++    try:
++        with path.open("rb") as stream:
++            payload = b"".join(itertools.islice(stream, PREVIEW_LIMIT))
++        return hashing.parse_payload(table, payload)
++    except FileNotFoundError:
++        raise ReadError(f"{path.name} is missing") from None
++    except (OSError, ValueError, TypeError, ArithmeticError, RecursionError) as exc:
++        raise ReadError(f"{path.name} is unreadable or malformed: {type(exc).__name__}") from None
+diff --git a/dashboard/ui/theme.py b/dashboard/ui/theme.py
+new file mode 100644
+index 0000000..418e549
+--- /dev/null
++++ b/dashboard/ui/theme.py
+@@ -0,0 +1,53 @@
++"""Shared presentation pieces: states, source context and evidence tables."""
++import streamlit as st
++
++from . import context as ctx
++
++_BOX = {ctx.AVAILABLE: st.success, ctx.ERROR: st.error,
++        ctx.NOT_VALIDATED: st.warning, ctx.UNAVAILABLE: st.info,
++        ctx.NOT_IMPLEMENTED: st.info, ctx.NOT_APPLICABLE: st.info}
++_MODE = {ctx.PUBLISHED: "Published release", ctx.RUN_INSPECTION: "Run inspection (not the release)",
++         ctx.EXPERIMENT_COMPARISON: "Experiment comparison"}
++
++
++def state(availability: str, message: str) -> None:
++    """The state is always written out, so it never depends on color."""
++    _BOX[availability](f"**{availability}** · {message}")
++
++
++def short(value) -> str:
++    if not value:
++        return ctx.NOT_APPLICABLE
++    text = str(value)
++    return text if len(text) <= 16 else text[:12] + "…"
++
++
++def source_context(context: dict) -> None:
++    mode = _MODE[context["source_mode"]]
++    if context.get("is_current_release"):
++        mode = "Run inspection (this run is the current release)"
++    parts = [f"**Source:** {mode}", "SYNTHETIC data"]
++    if context["release_id"]:
++        parts.append(f"release `{short(context['release_id'])}`")
++    parts += [f"run `{short(context['run_id'])}`", f"dataset `{short(context['dataset_id'])}`",
++              ("validation" if context["source_mode"] == ctx.PUBLISHED else "stored validation")
++              + f" `{context['validation_status'] or ctx.UNAVAILABLE}`"]
++    st.markdown(" · ".join(parts))
++    with st.expander("Full source context"):
++        st.json({k: ctx.NOT_APPLICABLE if v is None else v for k, v in context.items()})
++
++
++def evidence(items: list) -> None:
++    for item in items:
++        unverified = item.availability != ctx.AVAILABLE and item.status != "NOT_EXECUTED"
++        st.subheader(f"{item.gate}: " + (f"{ctx.NOT_VALIDATED} (stored value {item.status})"
++                                         if unverified else item.status))
++        state(item.availability, item.detail)
++        if item.checks:
++            st.caption(f"{len(item.checks)} persisted checks · report `{item.path}`"
++                       + (f" · SHA-256 `{item.fingerprint}`" if item.fingerprint else ""))
++            st.dataframe(item.checks, hide_index=True)
++
++
++def table(rows: list) -> None:
++    st.dataframe(rows, hide_index=True)
+diff --git a/dashboard/views/__init__.py b/dashboard/views/__init__.py
+new file mode 100644
+index 0000000..06ccaf5
+--- /dev/null
++++ b/dashboard/views/__init__.py
+@@ -0,0 +1,26 @@
++"""Read-only module views. No analytical or business logic."""
++import streamlit as st
++
++from ui import context as ctx
++from ui import theme
++
++
++def select_run(root, label: str = "Run for inspection"):
++    """Shared run selection. Returns None after showing why nothing is available."""
++    runs, errors = ctx.load_runs(root)
++    for message in errors:
++        theme.state(ctx.ERROR, f"Manifest not loaded. {message}")
++    if not runs:
++        theme.state(ctx.UNAVAILABLE, "No readable persisted runs (NOT_EXECUTED).")
++        return None
++    by_id = {m["run_id"]: m for m in runs}
++    ids = list(by_id)
++    # The widget is keyed; "selected_run" carries the choice across pages.
++    if st.session_state.get("run_widget") not in ids:
++        previous = st.session_state.get("selected_run")
++        st.session_state["run_widget"] = previous if previous in ids else ids[0]
++    run_id = st.selectbox(
++        label, ids, key="run_widget",
++        format_func=lambda r: f"{r} · {by_id[r].get('scenario_id')} · seed {by_id[r].get('seed')}")
++    st.session_state["selected_run"] = run_id
++    return by_id[run_id]
+diff --git a/dashboard/views/assurance.py b/dashboard/views/assurance.py
+new file mode 100644
+index 0000000..5148013
+--- /dev/null
++++ b/dashboard/views/assurance.py
+@@ -0,0 +1,109 @@
++"""VIS-07 Foundation Explorer and VIS-08 Validation Center."""
++import streamlit as st
++
++from cie import consumption
++from cie.contracts import TABLES
++from ui import context as ctx
++from ui import theme
++
++from . import select_run
++
++CURRENT = "Current release evidence"
++LATEST = "Selected run's latest verification"
++
++
++def explorer(root, validation_page=None):
++    st.header("VIS-07 · Foundation Explorer")
++    manifest = select_run(root)
++    if validation_page is not None:
++        st.page_link(validation_page, label="Open the Validation Center (VIS-08)")
++    config_tab, data_tab, history_tab, provenance_tab = st.tabs(
++        ["Configuration", "Dataset Explorer", "Run History", "Provenance"])
++    current = ctx.pointer_run_id(root)
++    inspected = None if manifest is None else ctx.run_context(manifest, current, "VIS-07")
++
++    with config_tab:
++        if manifest is not None:
++            theme.source_context(inspected)
++            try:
++                st.json(ctx.run_config(root, manifest))
++            except ctx.ReadError as exc:
++                theme.state(ctx.ERROR, str(exc))
++
++    with data_tab:
++        st.subheader("Published release")
++        name = st.selectbox("Table", list(TABLES))
++        release = ctx.published(root, "VIS-07", name)
++        theme.state(release.availability, release.message)
++        if release.pointer is not None:
++            theme.source_context(release.context)
++            total = (release.manifest.get("row_counts") or {}).get(name)
++            st.caption(f"Published view `{name}` · preview of at most {ctx.PREVIEW_LIMIT} rows · "
++                       f"showing {len(release.rows)} · manifest row count: "
++                       f"{ctx.UNAVAILABLE if total is None else total}")
++            theme.table(release.rows)
++        if manifest is not None:
++            with st.expander("Inspect the selected run's CANDIDATE data (not a published release)"):
++                candidate = st.selectbox("Candidate table", list(TABLES))
++                st.caption(f"CANDIDATE, non-published data · run `{manifest['run_id']}` · "
++                           f"first {ctx.PREVIEW_LIMIT} rows at most")
++                try:
++                    theme.table(ctx.candidate_rows(root, manifest["run_id"], candidate))
++                except ctx.ReadError as exc:
++                    theme.state(ctx.ERROR, str(exc))
++
++    with history_tab:
++        runs, _ = ctx.load_runs(root)
++        if not runs:
++            theme.state(ctx.UNAVAILABLE, "No run history.")
++        else:
++            st.caption("Publication status is historical. The current-release marker comes from "
++                       "the release pointer and does not assert that the release is verified.")
++            try:
++                complete = [{**{k: None for k in ("scenario_id", "seed", "started_at",
++                                                  "publication_status")}, **m} for m in runs]
++                theme.table(consumption.run_history(root, complete))
++            except Exception as exc:
++                theme.state(ctx.ERROR, f"Run history unavailable: {type(exc).__name__}")
++
++    with provenance_tab:
++        if manifest is not None:
++            st.subheader("Selected run")
++            theme.source_context(inspected)
++            st.json(manifest)
++        st.subheader("Current release")
++        # Same snapshot as the Dataset Explorer: one pointer resolution per render.
++        theme.state(release.availability, release.message)
++        if release.pointer is not None:
++            theme.source_context(release.context)
++            st.json(release.pointer)
++
++
++def validation_center(root):
++    st.header("VIS-08 · Validation Center")
++    st.write("Stored evidence only. Verification and publication cannot be run from here.")
++    mode = st.radio("Evidence", [CURRENT, LATEST], horizontal=True)
++    if mode == CURRENT:
++        release = ctx.published(root, "VIS-08")
++        theme.state(release.availability, release.message)
++        if release.pointer is not None:
++            theme.source_context(release.context)
++        if release.availability == ctx.AVAILABLE:
++            st.markdown(f"Historical proof attempt `{release.context['verification_attempt_id']}`")
++            theme.evidence(release.evidence)
++    else:
++        manifest = select_run(root)
++        if manifest is None:
++            return
++        theme.source_context(ctx.run_context(manifest, ctx.pointer_run_id(root), "VIS-08"))
++        summary, items = ctx.latest_evidence(root, manifest)
++        st.markdown(f"Latest verification: **{summary['state']}** · attempt "
++                    f"`{summary['attempt_id'] or ctx.UNAVAILABLE}`")
++        if summary["failure"]:
++            st.error("Latest verification failed. Failure context:")
++            st.json(summary["failure"])
++        theme.evidence(items)
++    st.subheader("Later gates")
++    theme.table([{"gate": gate, "status": ctx.NOT_APPLICABLE,
++                  "reason": "not part of the computational foundation"}
++                 for gate in ctx.FUTURE_GATES])
+diff --git a/dashboard/views/commercial.py b/dashboard/views/commercial.py
+new file mode 100644
+index 0000000..90aef7f
+--- /dev/null
++++ b/dashboard/views/commercial.py
+@@ -0,0 +1,36 @@
++"""VIS-01 to VIS-04: reachable, explicitly not implemented, no data."""
++import streamlit as st
++
++from ui import context as ctx
++from ui import theme
++
++MODULES = {
++    "VIS-01": ("Performance Overview", "Governed performance metrics"),
++    "VIS-02": ("Economic Attribution", "PVM/PVMC, including margin compression attribution"),
++    "VIS-03": ("Customer Dynamics", "Cohorts, retention and churn"),
++    "VIS-04": ("Drift & Signal Observatory", "Signal and drift metrics, and alerts"),
++}
++
++
++def render(code: str) -> None:
++    title, scope = MODULES[code]
++    st.header(f"{code} · {title}")
++    theme.state(ctx.NOT_IMPLEMENTED, f"{scope}: no implemented metric contract exists.")
++    st.write("No values, periods or filters are shown, so none can be mistaken for results. "
++             "Existing foundation data is available under System Assurance.")
++
++
++def performance():
++    render("VIS-01")
++
++
++def attribution():
++    render("VIS-02")
++
++
++def customers():
++    render("VIS-03")
++
++
++def drift():
++    render("VIS-04")
+diff --git a/dashboard/views/lab.py b/dashboard/views/lab.py
+new file mode 100644
+index 0000000..dfc4541
+--- /dev/null
++++ b/dashboard/views/lab.py
+@@ -0,0 +1,82 @@
++"""VIS-05 and VIS-06: metadata from existing runs. No execution, deltas or rankings."""
++import streamlit as st
++
++from cie.contracts import TABLES
++from ui import context as ctx
++from ui import theme
++
++from . import select_run
++
++
++def _record(manifest: dict) -> dict:
++    validation = manifest.get("validation") or {}
++    verification = manifest.get("verification") or {}
++    counts = manifest.get("row_counts") or {}
++    record = {key: manifest.get(key) for key in (
++        "run_id", "scenario_id", "scenario_version", "seed", "dataset_id", "engine_version",
++        "config_hash", "started_at", "publication_status", "publication_outcome")}
++    record["verification"] = verification.get("status", "LEGACY_UNBOUND")
++    for gate in ctx.GATES:
++        record[gate] = validation.get(gate, "NOT_EXECUTED")
++    for name in TABLES:
++        record[f"rows: {name}"] = counts.get(name)
++    return {k: ctx.UNAVAILABLE if v is None else str(v) for k, v in record.items()}
++
++
++def _config(root, manifest):
++    try:
++        st.json(ctx.run_config(root, manifest))
++    except ctx.ReadError as exc:
++        theme.state(ctx.ERROR, str(exc))
++
++
++def scenario_lab(root):
++    st.header("VIS-05 · Scenario Lab")
++    st.write("Persisted scenario settings and run outcomes. Read-only: nothing is generated here.")
++    manifest = select_run(root)
++    if manifest is None:
++        return
++    theme.source_context(ctx.run_context(manifest, ctx.pointer_run_id(root), "VIS-05"))
++    runs, _ = ctx.load_runs(root)
++    st.subheader("Runs by scenario")
++    theme.table([{key: str(_record(m)[key]) for key in (
++        "scenario_id", "scenario_version", "seed", "run_id", "publication_outcome", "verification")}
++        for m in runs])
++    st.subheader("Resolved configuration of the selected run")
++    _config(root, manifest)
++
++
++def comparison(root):
++    st.header("VIS-06 · Experiment Comparison")
++    st.write("Side-by-side facts from two existing runs. No performance, statistical or causal "
++             "comparison is made.")
++    runs, errors = ctx.load_runs(root)
++    for message in errors:
++        theme.state(ctx.ERROR, f"Manifest not loaded. {message}")
++    if len(runs) < 2:
++        theme.state(ctx.UNAVAILABLE, f"Two runs are needed; {len(runs)} readable run(s) exist.")
++        return
++    by_id = {m["run_id"]: m for m in runs}
++    chosen = st.multiselect(
++        "Choose two runs", list(by_id), max_selections=2,
++        format_func=lambda r: f"{r} · {by_id[r].get('scenario_id')} · seed {by_id[r].get('seed')}")
++    if len(chosen) != 2:
++        theme.state(ctx.UNAVAILABLE, "Select two distinct runs to compare.")
++        return
++    a, b = (by_id[r] for r in chosen)
++    current = ctx.pointer_run_id(root)
++    for label, manifest in (("Run A", a), ("Run B", b)):
++        st.markdown(f"**{label}**")
++        theme.source_context(ctx.run_context(manifest, current, "VIS-06",
++                                             ctx.EXPERIMENT_COMPARISON))
++    same = a.get("dataset_id") is not None and a.get("dataset_id") == b.get("dataset_id")
++    st.info("Same dataset identity, two distinct runs." if same
++            else "The runs have different dataset identities.")
++    left, right = _record(a), _record(b)
++    theme.table([{"field": key, "Run A": left[key], "Run B": right[key],
++                  "match": "identical" if left[key] == right[key] else "different"}
++                 for key in left])
++    for column, label, manifest in zip(st.columns(2), ("Run A", "Run B"), (a, b)):
++        with column:
++            with st.expander(f"{label} resolved configuration"):
++                _config(root, manifest)
+diff --git a/tests/test_visualization.py b/tests/test_visualization.py
+new file mode 100644
+index 0000000..570b1b2
+--- /dev/null
++++ b/tests/test_visualization.py
+@@ -0,0 +1,353 @@
++"""CIE-VIS-IMP-001 acceptance. Isolated roots with real DuckDB and Parquet releases."""
++import hashlib
++import json
++import shutil
++import sys
++from pathlib import Path
++
++import pytest
++from streamlit.testing.v1 import AppTest
++
++from conftest import ROOT
++from cie import consumption
++from cie.contracts import TABLES
++from cie.orchestration.pipeline import FoundationPipeline, VerificationError
++
++sys.path.insert(0, str(ROOT / "dashboard"))
++from ui import context as ctx  # noqa: E402
++
++ROUTES = ["performance", "attribution", "customers", "drift",
++          "scenario_lab", "comparison", "explorer", "validation_center"]
++
++
++def make_pipeline(root: Path) -> FoundationPipeline:
++    shutil.copytree(ROOT / "config", root / "config")
++    defaults = root / "config" / "defaults.yaml"
++    defaults.write_text(defaults.read_text(encoding="utf-8")
++                        .replace("customers: 500", "customers: 30")
++                        .replace('"2025-12-31"', '"2023-03-31"'), encoding="utf-8")
++    return FoundationPipeline(root, root / "config")
++
++
++@pytest.fixture(scope="module")
++def template(tmp_path_factory):
++    """One published S00, an unpublished S00 repeat and nothing else."""
++    root = tmp_path_factory.mktemp("vis")
++    pipe = make_pipeline(root)
++    first = pipe.run("S00", 42, publish=True)
++    repeat = pipe.run("S00", 42, publish=False)
++    return root, first, repeat
++
++
++@pytest.fixture
++def release(template, tmp_path):
++    source, first, repeat = template
++    root = tmp_path / "root"
++    shutil.copytree(source, root)
++    return root, first, repeat
++
++
++def pointer_path(root):
++    return root / "data" / "published" / "current_release.json"
++
++
++def edit_json(path, change):
++    value = json.loads(path.read_text(encoding="utf-8"))
++    change(value)
++    path.write_text(json.dumps(value), encoding="utf-8")
++
++
++def digests(root):
++    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
++            for p in sorted(root.rglob("*")) if p.is_file()}
++
++
++def _script(route, root):
++    from pathlib import Path
++    from views import assurance, commercial, lab
++    if route in ("performance", "attribution", "customers", "drift"):
++        getattr(commercial, route)()
++    elif route in ("scenario_lab", "comparison"):
++        getattr(lab, route)(Path(root))
++    else:
++        getattr(assurance, route)(Path(root))
++
++
++def render(route, root):
++    app = AppTest.from_function(_script, args=(route, str(root)), default_timeout=120).run()
++    assert not app.exception, [e.value for e in app.exception]
++    return app
++
++
++def text(app):
++    kinds = ("markdown", "info", "warning", "error", "success", "caption", "header", "subheader")
++    return "\n".join(str(e.value) for kind in kinds for e in getattr(app, kind))
++
++
++# --- navigation and availability ----------------------------------------------
++
++def test_entry_point_defaults_to_foundation_explorer(release, monkeypatch):
++    monkeypatch.setenv("CIE_UI_ROOT", str(release[0]))
++    app = AppTest.from_file(str(ROOT / "dashboard" / "app.py"), default_timeout=120).run()
++    assert not app.exception
++    assert "VIS-07 · Foundation Explorer" in text(app)
++
++
++@pytest.mark.parametrize("route", ROUTES)
++def test_every_route_renders_on_an_empty_root(route, tmp_path):
++    app = render(route, tmp_path)
++    assert "PASS" not in text(app)
++    assert not list(tmp_path.iterdir())
++
++
++@pytest.mark.parametrize("route", ROUTES)
++def test_every_route_renders_on_a_release(route, release):
++    render(route, release[0])
++
++
++@pytest.mark.parametrize("route", ROUTES[:4])
++def test_commercial_modules_show_no_values(route, release):
++    app = render(route, release[0])
++    assert "NOT_IMPLEMENTED" in text(app)
++    assert not app.dataframe and not app.metric and not app.selectbox and not app.button
++
++
++def test_empty_root_is_unavailable_not_zero_or_pass(tmp_path):
++    state = ctx.published(tmp_path, "VIS-07", "fact_transactions")
++    assert (state.availability, state.rows, state.pointer) == (ctx.UNAVAILABLE, None, None)
++    assert ctx.load_runs(tmp_path) == ([], [])
++
++
++# --- correspondence and identity ----------------------------------------------
++
++def test_published_rows_identity_and_counts_match_c15_and_manifest(release):
++    root, first, repeat = release
++    pointer = json.loads(pointer_path(root).read_text(encoding="utf-8"))
++    for table in TABLES:
++        state = ctx.published(root, "VIS-07", table)
++        assert state.availability == ctx.AVAILABLE
++        assert state.rows == consumption.read_published(root, table, ctx.PREVIEW_LIMIT)
++        assert len(state.rows) == min(state.manifest["row_counts"][table], ctx.PREVIEW_LIMIT)
++    for key in ("release_id", "dataset_id", "run_id", "verification_attempt_id", "published_at"):
++        assert state.context[key] == pointer[key]
++    assert state.context["run_id"] == first
++    assert [(e.gate, e.status, len(e.checks)) for e in state.evidence] == [
++        ("G1", "PASS", 20), ("G2", "PASS", 15)]
++
++
++def test_repeat_run_shares_dataset_but_is_not_the_release(release):
++    root, first, repeat = release
++    runs = {m["run_id"]: m for m in ctx.load_runs(root)[0]}
++    assert first != repeat and runs[first]["dataset_id"] == runs[repeat]["dataset_id"]
++    current = ctx.pointer_run_id(root)
++    assert ctx.run_context(runs[first], current, "VIS-07")["is_current_release"]
++    other = ctx.run_context(runs[repeat], current, "VIS-07")
++    assert not other["is_current_release"] and other["release_id"] is None
++    assert other["source_mode"] == ctx.RUN_INSPECTION
++
++
++def test_switching_selected_run_does_not_change_published_context(release):
++    root, first, repeat = release
++    app = render("explorer", root)
++    before = ctx.published(root, "VIS-07").context
++    for run_id in (first, repeat):
++        app.selectbox[0].set_value(run_id).run()
++        assert not app.exception
++        contexts = [json.loads(e.value) for e in app.json
++                    if '"context_version"' in e.value]
++        assert {c["run_id"] for c in contexts if c["source_mode"] == ctx.PUBLISHED} == {first}
++        assert {c["run_id"] for c in contexts if c["source_mode"] == ctx.RUN_INSPECTION} == {run_id}
++    assert ctx.published(root, "VIS-07").context == before
++
++
++def test_failed_later_attempt_keeps_historical_published_proof(release):
++    root, first, repeat = release
++    before = ctx.published(root, "VIS-08")
++    (root / "experiments" / "ground_truth" / f"{first}.json").unlink()
++    with pytest.raises(VerificationError):
++        FoundationPipeline(root, root / "config").verify(first)
++    after = ctx.published(root, "VIS-08")
++    assert after.availability == ctx.AVAILABLE
++    assert after.context["verification_attempt_id"] == before.context["verification_attempt_id"]
++    assert [e.fingerprint for e in after.evidence] == [e.fingerprint for e in before.evidence]
++    manifest = {m["run_id"]: m for m in ctx.load_runs(root)[0]}[first]
++    summary, items = ctx.latest_evidence(root, manifest)
++    assert summary["state"] == "FAILED" and summary["failure"]
++    assert {e.availability for e in items} == {ctx.NOT_VALIDATED}
++    assert not any(e.checks or e.status == "PASS" for e in items)
++    app = render("validation_center", root)
++    app.radio[0].set_value("Selected run's latest verification").run()
++    app.selectbox[0].set_value(first).run()
++    assert "FAILED" in text(app) and "NOT_VALIDATED" in text(app)
++
++
++def test_latest_verification_is_bound_and_complete(release):
++    root, first, repeat = release
++    manifest = {m["run_id"]: m for m in ctx.load_runs(root)[0]}[repeat]
++    summary, items = ctx.latest_evidence(root, manifest)
++    assert summary["state"] == "COMPLETE"
++    assert [(e.availability, e.status, len(e.checks)) for e in items] == [
++        (ctx.AVAILABLE, "PASS", 20), (ctx.AVAILABLE, "PASS", 15)]
++    assert all(row["evidence_type"] and row["verification_scope"] for row in items[1].checks)
++
++
++def test_later_gates_are_not_applicable(release):
++    app = render("validation_center", release[0])
++    frame = app.dataframe[-1].value
++    assert list(frame["gate"]) == list(ctx.FUTURE_GATES)
++    assert set(frame["status"]) == {ctx.NOT_APPLICABLE}
++
++
++def test_comparison_shows_identical_dataset_and_distinct_runs(release):
++    root, first, repeat = release
++    app = render("comparison", root)
++    assert "Select two distinct runs" in text(app)
++    app.multiselect[0].set_value([first, repeat]).run()
++    assert not app.exception
++    assert "Same dataset identity, two distinct runs." in text(app)
++    frame = app.dataframe[0].value.set_index("field")
++    assert frame.loc["run_id", "match"] == "different"
++    assert frame.loc["dataset_id", "match"] == "identical"
++    assert list(frame.columns) == ["Run A", "Run B", "match"]
++
++
++# --- failure states -------------------------------------------------------------
++
++def _report_path(root, gate="G1"):
++    pointer = json.loads(pointer_path(root).read_text(encoding="utf-8"))
++    return root / "experiments" / "results" / pointer["run_id"] / pointer["report_paths"][gate]
++
++
++BREAKS = {
++    "malformed_report": lambda root: _report_path(root).write_text("{", encoding="utf-8"),
++    "missing_report": lambda root: _report_path(root, "G2").unlink(),
++    "malformed_pointer": lambda root: pointer_path(root).write_text("{", encoding="utf-8"),
++    "traversal_dataset": lambda root: edit_json(
++        pointer_path(root), lambda p: p.update(dataset_id="DS-../../x")),
++    "traversal_run": lambda root: edit_json(
++        pointer_path(root), lambda p: p.update(run_id="../../x")),
++    "unreadable_storage": lambda root: next(
++        root.glob("data/canonical/*/foundation.duckdb")).write_bytes(b"not a database"),
++    "missing_manifest": lambda root: [p.unlink() for p in (root / "experiments/manifests").glob(
++        json.loads(pointer_path(root).read_text())["run_id"] + ".json")],
++}
++
++
++@pytest.mark.parametrize("kind", BREAKS)
++def test_broken_release_is_error_with_no_rows_or_badge(kind, release):
++    root = release[0]
++    BREAKS[kind](root)
++    before = digests(root)
++    state = ctx.published(root, "VIS-07", "fact_transactions")
++    assert (state.availability, state.rows, state.pointer, state.evidence) == (ctx.ERROR, None, None, [])
++    assert state.context["release_id"] is None
++    for route in ("explorer", "validation_center"):
++        app = render(route, root)
++        assert ctx.ERROR in text(app) and not app.success
++    assert digests(root) == before
++
++
++def test_legacy_release_is_not_validated(release):
++    root = release[0]
++    edit_json(pointer_path(root), lambda p: [p.pop(k) for k in (
++        "verification_attempt_id", "report_paths", "report_fingerprints")])
++    state = ctx.published(root, "VIS-07", "dim_product")
++    assert state.availability == ctx.NOT_VALIDATED and state.rows and not state.evidence
++    assert state.context["validation_status"] == ctx.NOT_VALIDATED
++    manifest = ctx.load_runs(root)[0][0]
++    manifest.pop("verification")
++    assert ctx.run_context(manifest, None, "VIS-07")["validation_status"].startswith(ctx.NOT_VALIDATED)
++    _, items = ctx.latest_evidence(root, manifest)
++    assert {e.availability for e in items} == {ctx.NOT_VALIDATED}
++    app = render("validation_center", root)
++    assert "LEGACY_UNBOUND" in text(app) and not app.success
++
++
++def test_pointer_change_during_read_discards_the_mixed_result(release, monkeypatch):
++    root = release[0]
++    original = consumption.read_published
++
++    def changing(*args):
++        rows = original(*args)
++        edit_json(pointer_path(root), lambda p: p.update(release_id="REL-changed"))
++        return rows
++
++    monkeypatch.setattr(ctx.consumption, "read_published", changing)
++    state = ctx.published(root, "VIS-07", "dim_product")
++    assert (state.availability, state.rows, state.pointer) == (ctx.UNAVAILABLE, None, None)
++    assert "Reload" in state.message
++
++
++def test_malformed_manifest_and_latest_report_are_explicit_errors(release):
++    root, first, repeat = release
++    manifests = root / "experiments" / "manifests"
++    bad = manifests / "RUN-00000000-0000-0000-0000-000000000000.json"
++    bad.write_text("{", encoding="utf-8")
++    runs, errors = ctx.load_runs(root)
++    assert {m["run_id"] for m in runs} == {first, repeat} and len(errors) == 1
++    assert ctx.ERROR in text(render("explorer", root))
++    manifest = {m["run_id"]: m for m in runs}[repeat]
++    attempt = manifest["verification"]["attempt_id"]
++    (root / "experiments/results" / repeat / "verification_attempts" / attempt / "G1.json"
++     ).write_text("{", encoding="utf-8")
++    _, items = ctx.latest_evidence(root, manifest)
++    assert [e.availability for e in items] == [ctx.ERROR, ctx.AVAILABLE]
++    assert items[0].status == "NOT_EXECUTED"
++
++
++@pytest.mark.parametrize("run_id,table", [
++    ("../../published", "dim_product"), ("RUN-" + "0" * 36, "../secret"),
++    ("RUN-" + "0" * 36, "dim_product"),
++])
++def test_candidate_preview_rejects_unsafe_or_missing_input(run_id, table, release):
++    with pytest.raises(ctx.ReadError):
++        ctx.candidate_rows(release[0], run_id, table)
++
++
++def test_candidate_preview_is_bounded(release, monkeypatch):
++    root, first, _ = release
++    monkeypatch.setattr(ctx, "PREVIEW_LIMIT", 10)
++    rows = ctx.candidate_rows(root, first, "fact_transactions")
++    assert len(rows) == ctx.PREVIEW_LIMIT and rows[0]["transaction_id"]
++    path = root / "data" / "staging" / first / "dim_product.canon.jsonl"
++    path.write_text("[1]\n", encoding="utf-8")
++    with pytest.raises(ctx.ReadError):
++        ctx.candidate_rows(root, first, "dim_product")
++
++
++# --- read-only and ground-truth isolation -------------------------------------
++
++_OPENED: list[str] | None = None
++
++
++def _audit(event, args):
++    if _OPENED is not None and event == "open" and "ground_truth" in str(args[0]):
++        _OPENED.append(str(args[0]))
++
++
++sys.addaudithook(_audit)
++
++
++def test_rendering_is_read_only_and_never_opens_ground_truth(release, monkeypatch):
++    global _OPENED
++    root, first, repeat = release
++
++    def forbidden(*args, **kwargs):
++        raise AssertionError("the UI must not generate, verify or publish")
++
++    for name in ("run", "verify", "publish"):
++        monkeypatch.setattr(FoundationPipeline, name, forbidden)
++    before = digests(root)
++    _OPENED = []
++    try:
++        for route in ROUTES:
++            app = render(route, root)
++            if route == "validation_center":
++                app.radio[0].set_value("Selected run's latest verification").run()
++            if route == "comparison":
++                app.multiselect[0].set_value([first, repeat]).run()
++            assert not app.exception and not app.button
++        assert _OPENED == []
++    finally:
++        _OPENED = None
++    assert digests(root) == before

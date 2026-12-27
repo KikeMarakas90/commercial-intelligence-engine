@@ -1,0 +1,195 @@
+{
+  "binding": {
+    "canonicalization_version": "0.1.0",
+    "completed_at": "2026-12-27T22:40:17.505179+00:00",
+    "config_hash": "e6b026105c892fc1c95f651bc2b7aa0652652d40d6e4da470d1b427992837db9",
+    "dataset_hash": "c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+    "dataset_id": "DS-c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+    "dependency_lock_hash": "8513b0ff1ee8507dc1825828e8055a6f4048e7af0a51507d2a9d83321f23e296",
+    "engine_version": "0.1.0",
+    "ground_truth_hash": "444e288e08d5a18466cf3510cca77e435460e9e26c26a0750d49f392329af846",
+    "manifest_version": "0.1.0",
+    "row_counts": {
+      "dim_category": 3,
+      "dim_channel": 2,
+      "dim_customer": 500,
+      "dim_dataset": 1,
+      "dim_date": 1096,
+      "dim_product": 30,
+      "dim_region": 3,
+      "fact_transactions": 20785
+    },
+    "run_id": "RUN-cb0a7864-413b-4991-b801-32fc8923e77e",
+    "table_hashes": {
+      "dim_category": "559fbcef80330a21be22f653a113fc0bd0c772fa92808f3d37944d6da8842d00",
+      "dim_channel": "f08b59ddbe63ae04353668b0aa22d8109448b0f50d8cd489f16b667249426556",
+      "dim_customer": "2c41d8fc314b4cfc38ffa3e5653c0a52c7f3ca6570ef49ac8899fc13c7114a13",
+      "dim_dataset": "f5524fcb06a331b00302bdd62476d763367ec5c2721979d1d3569ddd14a2bab9",
+      "dim_date": "3639a47eeff241e0dda1633dbbe7e09c9a8ac748588440dbd81aec7f56dae9f8",
+      "dim_product": "2bf7668d16cc5dfe069cffa68f10e9b9efb0592213586b03be000adf86d17312",
+      "dim_region": "2fdf3980553ae7eb01c85fdeb5d7f8a71bb6d753034df522b4fbd8c2979d6ff4",
+      "fact_transactions": "e5c1f05dad88d4fdd038c9ef345cb13dbb14c795fc5bb124b4743bb5dfd67559"
+    }
+  },
+  "checks": {
+    "G2-01": {
+      "check_id": "G2-01",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-02": {
+      "check_id": "G2-02",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-03": {
+      "check_id": "G2-03",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-04": {
+      "check_id": "G2-04",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-05": {
+      "check_id": "G2-05",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-06": {
+      "check_id": "G2-06",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-07": {
+      "check_id": "G2-07",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-08": {
+      "check_id": "G2-08",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-09": {
+      "check_id": "G2-09",
+      "detail": "",
+      "evidence_type": "CONTROLLED_FIXTURE",
+      "fixture_version": "0.2.0",
+      "status": "PASS",
+      "verification_scope": "ENGINE_PROPERTY",
+      "violations": 0
+    },
+    "G2-10": {
+      "check_id": "G2-10",
+      "detail": "",
+      "evidence_type": "ARTIFACT_INSPECTION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-11": {
+      "check_id": "G2-11",
+      "detail": "",
+      "evidence_type": "CONTROLLED_FIXTURE",
+      "fixture_version": "0.2.0",
+      "status": "PASS",
+      "verification_scope": "ENGINE_PROPERTY",
+      "violations": 0
+    },
+    "G2-12": {
+      "check_id": "G2-12",
+      "detail": "fixture only: run has no interventions",
+      "evidence_type": "CONTROLLED_FIXTURE",
+      "fixture_version": "0.2.0",
+      "status": "PASS",
+      "verification_scope": "ENGINE_PROPERTY",
+      "violations": 0
+    },
+    "G2-13": {
+      "check_id": "G2-13",
+      "detail": "fixture only: run has no interventions",
+      "evidence_type": "CONTROLLED_FIXTURE",
+      "fixture_version": "0.2.0",
+      "status": "PASS",
+      "verification_scope": "ENGINE_PROPERTY",
+      "violations": 0
+    },
+    "G2-14": {
+      "check_id": "G2-14",
+      "detail": "",
+      "evidence_type": "ARTIFACT_INSPECTION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-15": {
+      "check_id": "G2-15",
+      "detail": "",
+      "evidence_type": "ARTIFACT_INSPECTION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    }
+  },
+  "executed_at": "2026-12-27T22:40:17.506366+00:00",
+  "gate": "G2",
+  "report_format_version": "1.0",
+  "run_id": "RUN-cb0a7864-413b-4991-b801-32fc8923e77e",
+  "status": "PASS",
+  "verification_attempt_id": "4d8d21da-9468-4e9d-b66b-6cb50fda9d98",
+  "verification_runtime": {
+    "lock_check": {
+      "mismatches": [],
+      "unpinned_direct": []
+    },
+    "numpy_version": "2.5.5",
+    "packages": {
+      "PyYAML": "6.0.5",
+      "duckdb": "2.0.1",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "pyarrow": "26.0.1",
+      "pydantic": "2.14.4",
+      "streamlit": "1.69.0"
+    },
+    "platform": "Linux-6.18.70-x86_64-with-glibc2.44",
+    "python_version": "3.12.16"
+  }
+}

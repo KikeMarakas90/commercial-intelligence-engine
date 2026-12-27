@@ -1,0 +1,104 @@
+{
+  "canonicalization_version": "0.1.0",
+  "completed_at": "2026-12-27T22:40:17.505179+00:00",
+  "config_hash": "e6b026105c892fc1c95f651bc2b7aa0652652d40d6e4da470d1b427992837db9",
+  "dataset_hash": "c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+  "dataset_id": "DS-c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+  "dependency_lock_hash": "8513b0ff1ee8507dc1825828e8055a6f4048e7af0a51507d2a9d83321f23e296",
+  "engine_version": "0.1.0",
+  "evidence_binding_version": "1.0",
+  "execution_mode": "SYNTHETIC",
+  "git_commit": "d16533ef19079da72bbb157e71fb7ea47fa5c9ce",
+  "ground_truth_hash": "444e288e08d5a18466cf3510cca77e435460e9e26c26a0750d49f392329af846",
+  "manifest_version": "0.1.0",
+  "publication_failure": null,
+  "publication_outcome": "COMMITTED",
+  "publication_status": "PUBLISHED",
+  "random_stream_version": "0.1.0",
+  "release_id": "REL-9d410858-d8e1-43eb-b055-35223bc19df8",
+  "row_counts": {
+    "dim_category": 3,
+    "dim_channel": 2,
+    "dim_customer": 500,
+    "dim_dataset": 1,
+    "dim_date": 1096,
+    "dim_product": 30,
+    "dim_region": 3,
+    "fact_transactions": 20785
+  },
+  "run_id": "RUN-cb0a7864-413b-4991-b801-32fc8923e77e",
+  "runtime": {
+    "lock_check": {
+      "mismatches": [],
+      "unpinned_direct": []
+    },
+    "numpy_version": "2.5.5",
+    "packages": {
+      "PyYAML": "6.0.5",
+      "duckdb": "2.0.1",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "pyarrow": "26.0.1",
+      "pydantic": "2.14.4",
+      "streamlit": "1.69.0"
+    },
+    "platform": "Linux-6.18.70-x86_64-with-glibc2.44",
+    "python_version": "3.12.16"
+  },
+  "scenario_id": "S00",
+  "scenario_version": "0.1.0",
+  "seed": 42,
+  "started_at": "2026-12-27T22:40:12.800803+00:00",
+  "storage_backend": "PARQUET_DUCKDB",
+  "table_hashes": {
+    "dim_category": "559fbcef80330a21be22f653a113fc0bd0c772fa92808f3d37944d6da8842d00",
+    "dim_channel": "f08b59ddbe63ae04353668b0aa22d8109448b0f50d8cd489f16b667249426556",
+    "dim_customer": "2c41d8fc314b4cfc38ffa3e5653c0a52c7f3ca6570ef49ac8899fc13c7114a13",
+    "dim_dataset": "f5524fcb06a331b00302bdd62476d763367ec5c2721979d1d3569ddd14a2bab9",
+    "dim_date": "3639a47eeff241e0dda1633dbbe7e09c9a8ac748588440dbd81aec7f56dae9f8",
+    "dim_product": "2bf7668d16cc5dfe069cffa68f10e9b9efb0592213586b03be000adf86d17312",
+    "dim_region": "2fdf3980553ae7eb01c85fdeb5d7f8a71bb6d753034df522b4fbd8c2979d6ff4",
+    "fact_transactions": "e5c1f05dad88d4fdd038c9ef345cb13dbb14c795fc5bb124b4743bb5dfd67559"
+  },
+  "validation": {
+    "G1": "PASS",
+    "G2": "PASS",
+    "G3": "NOT_APPLICABLE",
+    "G4": "NOT_APPLICABLE",
+    "G5": "NOT_APPLICABLE",
+    "G6": "NOT_APPLICABLE"
+  },
+  "verification": {
+    "attempt_id": "4d8d21da-9468-4e9d-b66b-6cb50fda9d98",
+    "completed_at": "2026-12-27T22:40:17.507182+00:00",
+    "failure": null,
+    "report_fingerprints": {
+      "G1": "50d872409b6eeeab72e7bfec31f8855fe15da3a21e02e2154db7b7ed6e74f680",
+      "G2": "70a6dd8eb713c209e79aeb97128b4c544866e305c2cfc877662497b3e3768348"
+    },
+    "report_paths": {
+      "G1": "verification_attempts/4d8d21da-9468-4e9d-b66b-6cb50fda9d98/G1.json",
+      "G2": "verification_attempts/4d8d21da-9468-4e9d-b66b-6cb50fda9d98/G2.json"
+    },
+    "runtime": {
+      "lock_check": {
+        "mismatches": [],
+        "unpinned_direct": []
+      },
+      "numpy_version": "2.5.5",
+      "packages": {
+        "PyYAML": "6.0.5",
+        "duckdb": "2.0.1",
+        "numpy": "2.5.5",
+        "pandas": "3.1.2",
+        "pyarrow": "26.0.1",
+        "pydantic": "2.14.4",
+        "streamlit": "1.69.0"
+      },
+      "platform": "Linux-6.18.70-x86_64-with-glibc2.44",
+      "python_version": "3.12.16"
+    },
+    "started_at": "2026-12-27T22:40:14.056707+00:00",
+    "status": "COMPLETE"
+  }
+}

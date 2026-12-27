@@ -1,0 +1,11 @@
+ .streamlit/config.toml        |  13 ++
+ dashboard/app.py              | 105 ++++++-------
+ dashboard/ui/__init__.py      |   1 +
+ dashboard/ui/context.py       | 358 ++++++++++++++++++++++++++++++++++++++++++
+ dashboard/ui/theme.py         |  53 +++++++
+ dashboard/views/__init__.py   |  26 +++
+ dashboard/views/assurance.py  | 109 +++++++++++++
+ dashboard/views/commercial.py |  36 +++++
+ dashboard/views/lab.py        |  82 ++++++++++
+ tests/test_visualization.py   | 353 +++++++++++++++++++++++++++++++++++++++++
+ 10 files changed, 1079 insertions(+), 57 deletions(-)
