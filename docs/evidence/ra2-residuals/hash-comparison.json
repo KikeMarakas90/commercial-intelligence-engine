@@ -1,0 +1,176 @@
+[
+  {
+    "run": "1-S00",
+    "run_id": "RUN-b14ad747-7fa0-4fb4-89b3-b29bcbae9193",
+    "rows": 20785,
+    "dataset_hash": "c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+    "equals_r3_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "equals_ra2_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "G1_pass": 20,
+    "G2_pass": 15,
+    "G1-17": "PASS",
+    "G2-14": "PASS",
+    "G2-15": "PASS",
+    "publication": "PUBLISHED",
+    "git_commit": "eebff90c7818944d0c297ffb1230671de299fb43"
+  },
+  {
+    "run": "2-S01",
+    "run_id": "RUN-b57f2e83-f1f2-4055-aee4-bc666354c16c",
+    "rows": 20785,
+    "dataset_hash": "7951f81b7c41351b897928f73204d18f8e88d508e7c77bbbddf10196c1f0a7bc",
+    "equals_r3_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "equals_ra2_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "G1_pass": 20,
+    "G2_pass": 15,
+    "G1-17": "PASS",
+    "G2-14": "PASS",
+    "G2-15": "PASS",
+    "publication": "PUBLISHED",
+    "git_commit": "eebff90c7818944d0c297ffb1230671de299fb43"
+  },
+  {
+    "run": "3-S02",
+    "run_id": "RUN-a9a2e0a0-f0f5-4c08-be10-e4bb03491bcc",
+    "rows": 19544,
+    "dataset_hash": "a6fa5a05f504a7b022305777da244bdd7e0c9e464012f6ad61a3000a3122df4d",
+    "equals_r3_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "equals_ra2_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "G1_pass": 20,
+    "G2_pass": 15,
+    "G1-17": "PASS",
+    "G2-14": "PASS",
+    "G2-15": "PASS",
+    "publication": "PUBLISHED",
+    "git_commit": "eebff90c7818944d0c297ffb1230671de299fb43"
+  },
+  {
+    "run": "4-S03",
+    "run_id": "RUN-9d0f3e7a-d14f-4dff-b759-2692108f860d",
+    "rows": 20785,
+    "dataset_hash": "805497c7248919712176ca9a28604bad9bb85e4f2573e85b2eeb95580c86cd3d",
+    "equals_r3_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "equals_ra2_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "G1_pass": 20,
+    "G2_pass": 15,
+    "G1-17": "PASS",
+    "G2-14": "PASS",
+    "G2-15": "PASS",
+    "publication": "PUBLISHED",
+    "git_commit": "eebff90c7818944d0c297ffb1230671de299fb43"
+  },
+  {
+    "run": "5-S08-A",
+    "run_id": "RUN-bc87ada4-eff6-4f80-ac06-2d9b5b9063ec",
+    "rows": 21437,
+    "dataset_hash": "4f52454eee6691fcc8d740771c145ea5d2dfd54576ea49a654216c4381614e33",
+    "equals_r3_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "equals_ra2_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "G1_pass": 20,
+    "G2_pass": 15,
+    "G1-17": "PASS",
+    "G2-14": "PASS",
+    "G2-15": "PASS",
+    "publication": "PUBLISHED",
+    "git_commit": "eebff90c7818944d0c297ffb1230671de299fb43"
+  },
+  {
+    "run": "6-S00",
+    "run_id": "RUN-bc8d53d8-7adc-4590-869a-d00ad6fb1731",
+    "rows": 20785,
+    "dataset_hash": "c3a3401129bedb30e445e404779799266a861fc97eff9128a122affe474e6cf1",
+    "equals_r3_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "equals_ra2_evidence": {
+      "dataset_id": true,
+      "dataset_hash": true,
+      "table_hashes": true,
+      "row_counts": true,
+      "config_hash": true,
+      "ground_truth_hash": true
+    },
+    "G1_pass": 20,
+    "G2_pass": 15,
+    "G1-17": "PASS",
+    "G2-14": "PASS",
+    "G2-15": "PASS",
+    "publication": "PUBLISHED",
+    "git_commit": "eebff90c7818944d0c297ffb1230671de299fb43"
+  }
+]

@@ -1,0 +1,160 @@
+{
+  "binding": {
+    "canonicalization_version": "0.1.0",
+    "completed_at": "2026-12-27T08:52:09.416116+00:00",
+    "config_hash": "f5b26ffad63e6669a1a0bc49e0e11c53fc4550a41eb01f27c419cfda8c95130f",
+    "dataset_hash": "805497c7248919712176ca9a28604bad9bb85e4f2573e85b2eeb95580c86cd3d",
+    "dataset_id": "DS-805497c7248919712176ca9a28604bad9bb85e4f2573e85b2eeb95580c86cd3d",
+    "dependency_lock_hash": "8513b0ff1ee8507dc1825828e8055a6f4048e7af0a51507d2a9d83321f23e296",
+    "engine_version": "0.1.0",
+    "ground_truth_hash": "1d7d595aa14b15976a9a9466955783125945b3eda0891bbd1a66aa1e3ebb108e",
+    "manifest_version": "0.1.0",
+    "row_counts": {
+      "dim_category": 3,
+      "dim_channel": 2,
+      "dim_customer": 500,
+      "dim_dataset": 1,
+      "dim_date": 1096,
+      "dim_product": 30,
+      "dim_region": 3,
+      "fact_transactions": 20785
+    },
+    "run_id": "RUN-9d0f3e7a-d14f-4dff-b759-2692108f860d",
+    "table_hashes": {
+      "dim_category": "559fbcef80330a21be22f653a113fc0bd0c772fa92808f3d37944d6da8842d00",
+      "dim_channel": "f08b59ddbe63ae04353668b0aa22d8109448b0f50d8cd489f16b667249426556",
+      "dim_customer": "2c41d8fc314b4cfc38ffa3e5653c0a52c7f3ca6570ef49ac8899fc13c7114a13",
+      "dim_dataset": "f5524fcb06a331b00302bdd62476d763367ec5c2721979d1d3569ddd14a2bab9",
+      "dim_date": "3639a47eeff241e0dda1633dbbe7e09c9a8ac748588440dbd81aec7f56dae9f8",
+      "dim_product": "2bf7668d16cc5dfe069cffa68f10e9b9efb0592213586b03be000adf86d17312",
+      "dim_region": "2fdf3980553ae7eb01c85fdeb5d7f8a71bb6d753034df522b4fbd8c2979d6ff4",
+      "fact_transactions": "dd586a860891121077f732e37bcc58f878e8a672919342463c40b1170df27390"
+    }
+  },
+  "checks": {
+    "G1-01": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-02": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-03": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-04": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-05": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-06": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-07": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-08": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-09": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-10": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-11": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-12": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-13": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-14": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-15": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-16": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-17": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-18": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-19": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    },
+    "G1-20": {
+      "detail": "",
+      "status": "PASS",
+      "violations": 0
+    }
+  },
+  "executed_at": "2026-12-27T08:52:09.416226+00:00",
+  "gate": "G1",
+  "report_format_version": "1.0",
+  "run_id": "RUN-9d0f3e7a-d14f-4dff-b759-2692108f860d",
+  "status": "PASS",
+  "verification_attempt_id": "b52d12c3-ceed-4b7d-b2ad-da8fa49340c3",
+  "verification_runtime": {
+    "lock_check": {
+      "mismatches": [],
+      "unpinned_direct": []
+    },
+    "numpy_version": "2.5.5",
+    "packages": {
+      "PyYAML": "6.0.5",
+      "duckdb": "2.0.1",
+      "numpy": "2.5.5",
+      "pandas": "3.1.2",
+      "pyarrow": "26.0.1",
+      "pydantic": "2.14.4",
+      "streamlit": "1.69.0"
+    },
+    "platform": "Linux-6.18.70-x86_64-with-glibc2.44",
+    "python_version": "3.12.16"
+  }
+}

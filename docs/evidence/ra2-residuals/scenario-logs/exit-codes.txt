@@ -1,0 +1,6 @@
+1-S00 exit=0
+2-S01 exit=0
+3-S02 exit=0
+4-S03 exit=0
+5-S08-A exit=0
+6-S00 exit=0
