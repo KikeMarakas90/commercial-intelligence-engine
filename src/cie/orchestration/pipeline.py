@@ -9,7 +9,6 @@ import subprocess
 import uuid
 from importlib import metadata
 from pathlib import Path
-from tempfile import NamedTemporaryFile
 
 from .. import __version__, config
 from ..contracts import TABLES
@@ -41,8 +40,12 @@ def write_json(path: Path, obj) -> None:
             stream.flush()
             os.fsync(stream.fileno())
         os.replace(temp_path, path)
-    finally:
-        temp_path.unlink(missing_ok=True)
+    except Exception:
+        try:
+            temp_path.unlink(missing_ok=True)
+        except OSError:
+            pass
+        raise
 
 
 def strict_json_loads(payload: str | bytes, source: str = "JSON"):
@@ -226,6 +229,12 @@ def validate_persisted_evidence(
     staging = root / "data" / "staging" / run_id
     config_dir = Path(config_dir or PROJECT_ROOT / "config")
     cfg = _validate_candidate_identity(root, manifest, config_dir, staging)
+    runtime = verification.get("runtime")
+    problems = (foundation.runtime_problems(manifest["runtime"], "generation")
+                + foundation.runtime_problems(runtime, "verification")
+                + foundation.runtime_problems(_runtime(_effective_lock(root)), "publication"))
+    if problems:
+        raise EvidenceError("EVIDENCE", "DEPENDENCIES", "; ".join(problems))
     binding = _identity_binding(manifest)
     fingerprints = verification.get("report_fingerprints")
     report_paths = verification.get("report_paths")
@@ -255,10 +264,12 @@ def validate_persisted_evidence(
                 or report.get("gate") != gate
                 or report.get("run_id") != run_id
                 or report.get("verification_attempt_id") != verification["attempt_id"]
-                or report.get("binding") != binding):
+                or report.get("binding") != binding
+                or report.get("verification_runtime") != runtime):
             raise EvidenceError("EVIDENCE", "BINDING", f"{gate} report is unbound or stale")
         try:
-            aggregate = foundation.validate_gate_checks(report.get("checks"), gate)
+            aggregate = foundation.validate_gate_checks(
+                report.get("checks"), gate, composite=bool(cfg.scenario.interventions))
         except foundation.GateRegistryError as exc:
             raise EvidenceError("EVIDENCE", "GATE_REGISTRY", f"{gate} report rejected: {exc}") from exc
         if report.get("status") != aggregate or manifest["validation"].get(gate) != aggregate:
@@ -305,6 +316,16 @@ def validate_release_pointer(
                 if isinstance(binding, dict) else None)
 
     identity = stable(_identity_binding(manifest))
+    # Resolve scope from the hash-bound historical config, never from mutable
+    # current scenario files or from a report's self-declared scope.
+    resolved_path = root / "experiments" / "results" / run_id / "resolved_config.json"
+    try:
+        cfg = config.build(strict_json_loads(resolved_path.read_bytes(), str(resolved_path)))
+        if hashing.sha256(hashing.canonical_json(cfg.model_dump(mode="json"))) != manifest["config_hash"]:
+            raise ValueError("configuration hash mismatch")
+    except Exception as exc:
+        raise EvidenceError("EVIDENCE", "CONFIG", f"published configuration invalid: {exc}") from exc
+    historical_runtime = {}
     for gate in ("G1", "G2"):
         expected_relative = f"verification_attempts/{attempt_id}/{gate}.json"
         if report_paths[gate] != expected_relative:
@@ -318,7 +339,8 @@ def validate_release_pointer(
         if hashlib.sha256(raw).hexdigest() != fingerprints[gate]:
             raise EvidenceError("EVIDENCE", "REPORT", f"published {gate} fingerprint mismatch")
         try:
-            aggregate = foundation.validate_gate_checks(report.get("checks"), gate)
+            aggregate = foundation.validate_gate_checks(
+                report.get("checks"), gate, composite=bool(cfg.scenario.interventions))
         except (AttributeError, foundation.GateRegistryError) as exc:
             raise EvidenceError("EVIDENCE", "GATE_REGISTRY", f"published {gate} report rejected: {exc}") from exc
         if (report.get("gate") != gate or report.get("run_id") != run_id
@@ -327,6 +349,13 @@ def validate_release_pointer(
                 or stable(report.get("binding")) != identity or aggregate != "PASS"
                 or report.get("status") != "PASS"):
             raise EvidenceError("EVIDENCE", "REPORT", f"published {gate} evidence is not a bound PASS")
+        historical_runtime[gate] = report.get("verification_runtime")
+    # Pre-adjustment releases have no per-attempt runtime; keep their immutable
+    # historical lineage readable, not eligible for a new publication.
+    if any(value is not None for value in historical_runtime.values()):
+        if (historical_runtime["G1"] != historical_runtime["G2"]
+                or foundation.runtime_problems(historical_runtime["G1"], "verification")):
+            raise EvidenceError("EVIDENCE", "DEPENDENCIES", "published runtime evidence is inconsistent")
     target = root / "data" / "canonical" / dataset_id
     storage_errors = foundation._storage_errors(target, manifest)
     if storage_errors:
@@ -378,6 +407,13 @@ def _versions() -> dict:
         except metadata.PackageNotFoundError:
             out[name] = None
     return out
+
+
+def _runtime(lock: Path) -> dict:
+    versions = _versions()
+    return {"python_version": platform.python_version(), "numpy_version": versions["numpy"],
+            "platform": platform.platform(), "packages": versions,
+            "lock_check": lock_report(lock)}
 
 
 def _git_commit(root: Path):
@@ -433,7 +469,6 @@ class FoundationPipeline:
             store.write(staging, built["tables"], built["dataset_id"])
         write_json(results / "resolved_config.json", cfg.model_dump(mode="json"))
         write_json(self.root / "experiments" / "ground_truth" / f"{run_id}.json", built["truth"])
-        versions = _versions()
         lock = _effective_lock(self.root)
         manifest = {
             "manifest_version": "0.1.0", "run_id": run_id, "dataset_id": built["dataset_id"],
@@ -447,9 +482,7 @@ class FoundationPipeline:
             "dependency_lock_hash": hashing.sha256(lock.read_bytes()) if lock.is_file() else None,
             "row_counts": {n: len(built["tables"][n]) for n in TABLES},
             "storage_backend": "PARQUET_DUCKDB" if store.available() else "UNAVAILABLE",
-            "runtime": {"python_version": platform.python_version(), "numpy_version": versions["numpy"],
-                        "platform": platform.platform(), "packages": versions,
-                        "lock_check": lock_report(lock)},
+            "runtime": _runtime(lock),
             "started_at": started, "completed_at": None,
             "validation": {"G1": "NOT_EXECUTED", "G2": "NOT_EXECUTED", "G3": "NOT_APPLICABLE",
                            "G4": "NOT_APPLICABLE", "G5": "NOT_APPLICABLE", "G6": "NOT_APPLICABLE"},
@@ -497,24 +530,40 @@ class FoundationPipeline:
             "attempt_id": attempt_id, "status": "IN_PROGRESS", "started_at": now(),
             "completed_at": None, "report_fingerprints": {}, "report_paths": {}, "failure": None,
         }
+        results_dir = self.root / "experiments" / "results" / run_id
         try:
+            # Revoke the existing publication proof before the first manifest
+            # write. Eligibility already requires BOTH current report aliases;
+            # removing one is sufficient across processes. Immutable attempt
+            # reports remain available to historical published pointers.
+            for gate in ("G1", "G2"):
+                (results_dir / f"{gate}.json").unlink(missing_ok=True)
             write_json(self.manifest_path(run_id), manifest)
         except Exception as exc:
+            manifest["verification"].update(
+                status="FAILED",
+                failure={"reason_code": "EVIDENCE", "stage": "INVALIDATION",
+                         "reason": str(exc), "recorded_at": now()})
+            try:
+                write_json(self.manifest_path(run_id), manifest)
+            except Exception as diagnostic:
+                raise EvidenceWriteError(
+                    "EVIDENCE", "INVALIDATION",
+                    f"verification invalidation failed ({exc}); diagnostic could not be written "
+                    f"({diagnostic}); fresh verify required before retry") from diagnostic
             raise EvidenceWriteError(
                 "EVIDENCE", "INVALIDATION", f"could not persist verification invalidation: {exc}") from exc
 
         try:
-            # The manifest invalidation is durable first; remove compatibility
-            # aliases so an interrupted attempt cannot leave an old PASS visible
-            # as the current report. Immutable attempt reports remain preserved.
-            results_dir = self.root / "experiments" / "results" / run_id
-            for gate in ("G1", "G2"):
-                (results_dir / f"{gate}.json").unlink(missing_ok=True)
             _validate_manifest_shape(manifest, run_id, completed=False)
             _, cfg, staging = self.load(run_id)
             # Candidate asset differences are reported by the gates (G1-20, G2-05).
             cfg = _validate_candidate_identity(
                 self.root, manifest, self.config_dir, staging, assets=False)
+            # Record the actual verifying interpreter independently of the
+            # immutable generation runtime, and bind it to the attempt reports.
+            verification_runtime = _runtime(_effective_lock(self.root))
+            manifest["verification"]["runtime"] = verification_runtime
             reports = {
                 "G1": foundation.g1(staging, manifest, cfg),
                 "G2": foundation.g2(staging, manifest, cfg),
@@ -526,11 +575,13 @@ class FoundationPipeline:
             binding = _identity_binding(manifest)
             attempt_dir = self.root / "experiments" / "results" / run_id / "verification_attempts" / attempt_id
             for gate, checks in reports.items():
-                statuses[gate] = foundation.gate_status(checks, gate)
+                statuses[gate] = foundation.gate_status(
+                    checks, gate, composite=bool(cfg.scenario.interventions))
                 report = {
                     "report_format_version": REPORT_FORMAT_VERSION,
                     "run_id": run_id, "gate": gate, "status": statuses[gate],
                     "verification_attempt_id": attempt_id, "binding": binding,
+                    "verification_runtime": verification_runtime,
                     "executed_at": now(), "checks": checks,
                 }
                 immutable_report_path = attempt_dir / f"{gate}.json"
@@ -547,7 +598,7 @@ class FoundationPipeline:
                 "report_fingerprints": {
                     gate: hashlib.sha256(report_bytes[gate]).hexdigest() for gate in ("G1", "G2")
                 },
-                "report_paths": report_paths,
+                "report_paths": report_paths, "runtime": verification_runtime,
                 "failure": None,
             }
             write_json(self.manifest_path(run_id), manifest)
@@ -563,7 +614,8 @@ class FoundationPipeline:
             manifest["verification"] = {
                 "attempt_id": attempt_id, "status": "FAILED",
                 "started_at": manifest["verification"]["started_at"], "completed_at": None,
-                "report_fingerprints": {}, "report_paths": {}, "failure": {
+                "report_fingerprints": {}, "report_paths": {},
+                "runtime": manifest["verification"].get("runtime"), "failure": {
                     "reason_code": code, "stage": stage, "reason": reason, "recorded_at": now(),
                 },
             }
@@ -587,12 +639,7 @@ class FoundationPipeline:
             recovered = (None if manifest.get("publication_status") == "PUBLISHED"
                          else self._recover_committed_pointer(run_id))
             if recovered is not None:
-                manifest = self._read_manifest(run_id)
-                manifest["publication_status"] = "PUBLISHED"
-                manifest["publication_outcome"] = "COMMITTED"
-                manifest["publication_failure"] = None
-                manifest["release_id"] = recovered["release_id"]
-                write_json(self.manifest_path(run_id), manifest)
+                self._record_committed(manifest, recovered)
                 return recovered
             pointer = publication.publish(
                 self.root, manifest, staging,
@@ -616,6 +663,12 @@ class FoundationPipeline:
                         code="PRECOMMIT_IO", stage="DIAGNOSTIC_WRITE", run_id=run_id,
                     ) from write_exc
             raise
+        self._record_committed(manifest, pointer)
+        return pointer
+
+    def _record_committed(self, manifest: dict, pointer: dict) -> None:
+        """Both initial bookkeeping and reconciliation are postcommit."""
+        run_id = pointer["run_id"]
         manifest["publication_status"] = "PUBLISHED"
         manifest["publication_outcome"] = "COMMITTED"
         manifest["publication_failure"] = None
@@ -627,7 +680,6 @@ class FoundationPipeline:
                 f"release {pointer['release_id']} committed; manifest bookkeeping failed: {exc}",
                 run_id=run_id, release_id=pointer["release_id"],
             ) from exc
-        return pointer
 
     def _pointer_names(self, run_id: str) -> bool:
         path = self.root / "data" / "published" / "current_release.json"
@@ -643,19 +695,12 @@ class FoundationPipeline:
             return None
         try:
             pointer = strict_json_loads(pointer_path.read_bytes(), str(pointer_path))
-            manifest = self._read_manifest(run_id)
-            verification = manifest.get("verification", {})
-            if (not isinstance(pointer, dict) or pointer.get("run_id") != run_id
-                    or pointer.get("dataset_id") != manifest.get("dataset_id")
-                    or pointer.get("verification_attempt_id") != verification.get("attempt_id")
-                    or pointer.get("report_fingerprints")
-                    != verification.get("report_fingerprints")
-                    or pointer.get("report_paths") != verification.get("report_paths")):
-                return None
-            _, _, staging = validate_persisted_evidence(self.root, run_id, self.config_dir)
-            target = self.root / "data" / "canonical" / manifest["dataset_id"]
-            if foundation._storage_errors(target, manifest):
-                return None
-            return pointer
-        except Exception:
+        except (OSError, ValueError):
             return None
+        if (not isinstance(pointer, dict) or pointer.get("run_id") != run_id
+                or "verification_attempt_id" not in pointer):
+            return None
+        # This is reconciliation of an existing commit, not a new publication.
+        # A subsequent failed verify may have revoked the current aliases;
+        # immutable historical proof remains authoritative for the committed pointer.
+        return validate_release_pointer(self.root, pointer)

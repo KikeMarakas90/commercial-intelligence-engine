@@ -58,7 +58,10 @@ def _write_pointer_temp(path: Path, pointer: dict) -> Path:
             os.fsync(stream.fileno())
         return temp
     except Exception:
-        temp.unlink(missing_ok=True)
+        try:
+            temp.unlink(missing_ok=True)
+        except OSError:
+            pass  # preserve the original precommit failure
         raise
 
 
@@ -153,8 +156,14 @@ def publish(
         temp_pointer = _write_pointer_temp(pointer_path, pointer)
         try:
             os.replace(temp_pointer, pointer_path)
-        finally:
-            temp_pointer.unlink(missing_ok=True)
+        except OSError:
+            try:
+                temp_pointer.unlink(missing_ok=True)
+            except OSError:
+                pass  # the failed replacement is the primary error
+            raise
+        # The rename consumed the temp file. No fallible cleanup belongs
+        # after the commit linearization point.
         return pointer
     except PublicationError:
         raise

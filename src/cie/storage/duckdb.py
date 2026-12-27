@@ -6,6 +6,16 @@ from ..contracts import TABLES
 
 SCHEMA_SQL = Path(__file__).with_name("schema.sql")
 _ARROW = {"str": "string", "date": "date32", "dec4": (18, 4), "dec2": (20, 2)}
+_DUCKDB = {"str": "VARCHAR", "date": "DATE", **{
+    kind: f"DECIMAL({value[0]},{value[1]})"
+    for kind, value in _ARROW.items() if isinstance(value, tuple)
+}}
+
+
+def _arrow_type(kind):
+    import pyarrow as pa
+    t = _ARROW[kind]
+    return pa.decimal128(*t) if isinstance(t, tuple) else getattr(pa, t)()
 
 
 def available() -> bool:
@@ -17,15 +27,11 @@ def write(directory: Path, tables: dict, dataset_id: str) -> None:
     import pyarrow as pa
     import pyarrow.parquet as pq
 
-    def arrow_type(kind):
-        t = _ARROW[kind]
-        return pa.decimal128(*t) if isinstance(t, tuple) else getattr(pa, t)()
-
     con = duckdb.connect(str(directory / "foundation.duckdb"))
     try:
         con.execute(SCHEMA_SQL.read_text(encoding="utf-8"))
         for name, spec in TABLES.items():
-            schema = pa.schema([(n, arrow_type(k)) for n, k in spec.columns])
+            schema = pa.schema([(n, _arrow_type(k)) for n, k in spec.columns])
             rows = [{"dataset_id": dataset_id, **r} for r in tables[name]]
             path = directory / f"{name}.parquet"
             pq.write_table(pa.Table.from_pylist(rows, schema=schema), path)
@@ -50,6 +56,10 @@ def read_parquet(directory: Path) -> dict:
         parquet = pq.ParquetFile(path)
         if tuple(parquet.schema_arrow.names) != spec.names:
             raise ValueError(f"{path.name}: unexpected columns")
+        for field, (name_, kind) in zip(parquet.schema_arrow, spec.columns, strict=True):
+            expected = _arrow_type(kind)
+            if field.type != expected:
+                raise ValueError(f"{path.name}.{name_}: expected {expected}, got {field.type}")
         out[name] = parquet.read().to_pylist()
     return out
 
@@ -69,6 +79,10 @@ def read_duckdb(directory: Path, schema: str = "canonical") -> dict:
             columns = tuple(row[0] for row in described)
             if columns != spec.names:
                 raise ValueError(f"{schema}.{name}: unexpected columns {columns}")
+            for row, (column, kind) in zip(described, spec.columns, strict=True):
+                expected = _DUCKDB[kind]
+                if row[1] != expected:
+                    raise ValueError(f"{schema}.{name}.{column}: expected {expected}, got {row[1]}")
             rows = con.execute(
                 f"SELECT {', '.join(spec.names)} FROM {schema}.{name}").fetchall()
             out[name] = [dict(zip(spec.names, r)) for r in rows]

@@ -29,14 +29,12 @@ def pipe(tmp_path):
 
 
 def passed_checks(gate):
-    return {
-        check_id: {
-            "status": "PASS", "violations": 0,
-            **({"check_id": check_id, "verification_scope": "RUN", "fixture_version": "test",
-                "evidence_type": "INDEPENDENT_REGENERATION"} if gate == "G2" else {}),
-        }
-        for check_id in foundation.GATE_REGISTRY[gate]
-    }
+    checks = {check_id: {"status": "PASS", "violations": 0}
+              for check_id in foundation.GATE_REGISTRY[gate]}
+    if gate == "G2":
+        from cie.validation.fixtures import FIXTURE_VERSION
+        foundation.annotate(checks, False, FIXTURE_VERSION)
+    return checks
 
 
 def create_run(pipe, *, scenario="S00", seed=42, publish=False):

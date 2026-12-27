@@ -21,22 +21,26 @@ class GateRegistryError(ValueError):
     pass
 
 
+def g2_metadata(check_id: str, composite: bool, fixture_version: str) -> dict:
+    """The existing G2 evidence contract (CIE-IDR-001 D03)."""
+    number = int(check_id[-2:])
+    fixture = number in (9, 11, 12, 13)
+    scope = "ENGINE_PROPERTY" if fixture else "RUN"
+    evidence = ("CONTROLLED_FIXTURE" if fixture
+                else "INDEPENDENT_REGENERATION" if number <= 8 else "ARTIFACT_INSPECTION")
+    if composite and number in (12, 13):
+        scope, evidence = "COMPOSITE", "FIXTURE_AND_FULL_SCALE_BASELINE"
+    return {"check_id": check_id, "verification_scope": scope, "evidence_type": evidence,
+            "fixture_version": fixture_version if fixture else None}
+
+
 def annotate(checks: dict, composite: bool, fixture_version: str) -> dict:
-    """Scope and evidence type of each G2 result (CIE-IDR-001, D03)."""
     for check_id, entry in checks.items():
-        number = int(check_id[-2:])
-        fixture = number in (9, 11, 12, 13)
-        scope = "ENGINE_PROPERTY" if fixture else "RUN"
-        evidence = ("CONTROLLED_FIXTURE" if fixture
-                    else "INDEPENDENT_REGENERATION" if number <= 8 else "ARTIFACT_INSPECTION")
-        if composite and number in (12, 13):
-            scope, evidence = "COMPOSITE", "FIXTURE_AND_FULL_SCALE_BASELINE"
-        entry.update(check_id=check_id, verification_scope=scope, evidence_type=evidence,
-                     fixture_version=fixture_version if fixture else None)
+        entry.update(g2_metadata(check_id, composite, fixture_version))
     return checks
 
 
-def validate_gate_checks(checks: dict, gate: str) -> str:
+def validate_gate_checks(checks: dict, gate: str, *, composite: bool = False) -> str:
     """Validate a supplied report against the immutable mandatory gate registry."""
     if gate not in GATE_REGISTRY:
         raise GateRegistryError(f"unknown gate: {gate}")
@@ -64,11 +68,10 @@ def validate_gate_checks(checks: dict, gate: str) -> str:
         if "check_id" in entry and entry["check_id"] != check_id:
             raise GateRegistryError(f"{check_id} check_id is inconsistent")
         if gate == "G2":
-            fields = ["verification_scope", "evidence_type"]
-            if int(check_id[-2:]) in (9, 11, 12, 13):
-                fields.append("fixture_version")
-            if any(not isinstance(entry.get(f), str) or not entry[f] for f in fields):
-                raise GateRegistryError(f"{check_id} evidence metadata is incomplete")
+            from .fixtures import FIXTURE_VERSION
+            expected = g2_metadata(check_id, composite, FIXTURE_VERSION)
+            if any(field not in entry or entry[field] != value for field, value in expected.items()):
+                raise GateRegistryError(f"{check_id} evidence metadata contradicts the scenario/check contract")
         status = entry.get("status")
         if not isinstance(status, str) or status not in GATE_STATUSES:
             raise GateRegistryError(f"{check_id} has invalid status: {status!r}")
@@ -90,10 +93,10 @@ def validate_gate_checks(checks: dict, gate: str) -> str:
     return PASS
 
 
-def gate_status(checks: dict, gate: str) -> str:
+def gate_status(checks: dict, gate: str, *, composite: bool = False) -> str:
     """Aggregate a complete known gate; malformed input can never aggregate to PASS."""
     try:
-        return validate_gate_checks(checks, gate)
+        return validate_gate_checks(checks, gate, composite=composite)
     except GateRegistryError:
         return FAIL
 
@@ -200,11 +203,27 @@ def g1(directory: Path, manifest: dict, cfg) -> dict:
 def regenerate(cfg) -> dict:
     """Independent regeneration in a fresh interpreter process."""
     src = str(Path(__file__).resolve().parents[2])
-    env = {**os.environ, "PYTHONPATH": src}
+    # Preserve the verifier's dependency search path in the fresh interpreter.
+    prior_path = os.environ.get("PYTHONPATH")
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join(filter(None, (src, prior_path)))}
     proc = subprocess.run(
         [sys.executable, "-m", "cie.validation.regenerate"],
         input=json.dumps(cfg.model_dump(mode="json")), capture_output=True, text=True, env=env, check=True)
     return json.loads(proc.stdout)
+
+
+def runtime_problems(runtime, phase: str) -> list[str]:
+    """Check the existing locked-version evidence for a particular execution."""
+    if not isinstance(runtime, dict) or not runtime.get("python_version"):
+        return [f"{phase}: runtime not recorded"]
+    report = runtime.get("lock_check")
+    if not isinstance(report, dict) or any(
+            not isinstance(report.get(key), list)
+            or any(not isinstance(value, str) for value in report[key])
+            for key in ("mismatches", "unpinned_direct")):
+        return [f"{phase}: lock not compared"]
+    return ([f"{phase}: {problem}" for problem in report["mismatches"]]
+            + [f"{phase}: unpinned: {name}" for name in report["unpinned_direct"]])
 
 
 def g2(directory: Path, manifest: dict, cfg) -> dict:
@@ -248,9 +267,9 @@ def g2(directory: Path, manifest: dict, cfg) -> dict:
             checks["G2-14"] = result(1, f"{type(exc).__name__}: {exc}")
     else:
         checks["G2-14"] = skipped("duckdb/pyarrow not installed")
-    rt = manifest["runtime"]
-    report = rt.get("lock_check") or {"mismatches": ["lock not compared"], "unpinned_direct": []}
-    problems = report["mismatches"] + [f"unpinned: {n}" for n in report["unpinned_direct"]]
-    problems += [] if rt["python_version"] and manifest["dependency_lock_hash"] else ["runtime not recorded"]
+    problems = runtime_problems(manifest.get("runtime"), "generation")
+    problems += runtime_problems(manifest.get("verification", {}).get("runtime"), "verification")
+    if not manifest.get("dependency_lock_hash"):
+        problems.append("dependency lock hash not recorded")
     checks["G2-15"] = result(len(problems), "; ".join(problems))
     return annotate(dict(sorted(checks.items())), composite, fixtures.FIXTURE_VERSION)

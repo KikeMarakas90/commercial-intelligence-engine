@@ -26,7 +26,7 @@ for s in S00 S01 S02 S03 S08-A; do /usr/bin/env python -m cie run --scenario $s 
 python -m cie releases
 ```
 
-Fuera del entorno fijado en `requirements.lock`, G2-15 falla y no se publica. Es intencional.
+Fuera del entorno fijado en `requirements.lock`, G2-15 falla y no se publica. Es intencional. La generación y cada reverificación registran el runtime por separado; una nueva publicación vuelve a comprobar el entorno.
 
 ## Estado de verificación
 
@@ -37,10 +37,12 @@ fundacionales y una repetición de S00 en un proceso nuevo. Evidencia y matriz:
 `docs/evidence/RA-002-acceptance.md` y `docs/evidence/ra2/`. Adendas vigentes:
 v0.1.1 y v0.1.2.
 
-La revisión independiente RVS sigue pendiente. Esto no declara cierre ni
-certificación; RF-01 y RF-02 siguen abiertos. La publicación admite un solo
-escritor y no promete transacciones distribuidas ni durabilidad ante pérdida
-repentina de energía.
+La revisión CIE-RVS-003 reprodujo las 108 pruebas e identificó cinco hallazgos
+residuales. Los ajustes focalizados F01–F05 y sus resultados están documentados en
+`docs/evidence/RA-002-residual-adjustments.md`. La revisión independiente de cierre
+sigue pendiente. Esto no declara cierre ni certificación; RF-01 y RF-02 siguen
+abiertos. La publicación admite un solo escritor y no promete transacciones
+distribuidas ni durabilidad ante pérdida repentina de energía.
 
 ## Decisiones
 
