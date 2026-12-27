@@ -1,0 +1,54 @@
+============================= test session starts ==============================
+platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /usr/local/bin/python
+rootdir: /home/claude/commercial-intelligence-engine
+configfile: pyproject.toml
+testpaths: tests
+plugins: platformdirs-4.13.5, anyio-4.15.1
+collecting ... collected 44 items
+
+tests/integration/test_pipeline.py::test_run_produces_traceable_evidence PASSED [  2%]
+tests/integration/test_pipeline.py::test_ft023_ineligible_run_blocks_publication[G1-FAIL] PASSED [  4%]
+tests/integration/test_pipeline.py::test_ft023_ineligible_run_blocks_publication[G2-FAIL] PASSED [  6%]
+tests/integration/test_pipeline.py::test_ft023_ineligible_run_blocks_publication[G1-NOT_EXECUTED] PASSED [  9%]
+tests/integration/test_pipeline.py::test_ft023_ineligible_run_blocks_publication[G2-NOT_EXECUTED] PASSED [ 11%]
+tests/integration/test_pipeline.py::test_ft024_failed_publication_preserves_previous_release PASSED [ 13%]
+tests/integration/test_pipeline.py::test_ft028_modified_asset_fails_verification PASSED [ 15%]
+tests/integration/test_pipeline.py::test_g2_12_13_check_the_real_run PASSED [ 18%]
+tests/integration/test_pipeline.py::test_g2_metadata_on_baseline_run PASSED [ 20%]
+tests/integration/test_pipeline.py::test_ft020_ft021_storage_round_trip SKIPPED [ 22%]
+tests/integration/test_pipeline.py::test_eligible_release_published_and_preserved SKIPPED [ 25%]
+tests/invariants/test_reproducibility.py::test_ft004_ft019_ft025_repeat_is_identical PASSED [ 27%]
+tests/invariants/test_reproducibility.py::test_g2_09_seed_sensitivity PASSED [ 29%]
+tests/invariants/test_reproducibility.py::test_ft018_g2_10_row_order_irrelevant PASSED [ 31%]
+tests/invariants/test_reproducibility.py::test_g2_11_stream_independence PASSED [ 34%]
+tests/invariants/test_reproducibility.py::test_ft014_ft026_g2_12_g2_13_preintervention_equivalence PASSED [ 36%]
+tests/invariants/test_reproducibility.py::test_s01_price_only PASSED     [ 38%]
+tests/invariants/test_reproducibility.py::test_s02_s08_demand_is_nested PASSED [ 40%]
+tests/invariants/test_reproducibility.py::test_ft015_mix_scope PASSED    [ 43%]
+tests/invariants/test_reproducibility.py::test_ft027_cost_independent_of_price PASSED [ 45%]
+tests/unit/test_config_and_rules.py::test_ft001_valid_configuration PASSED [ 47%]
+tests/unit/test_config_and_rules.py::test_ft002_unknown_field_rejected PASSED [ 50%]
+tests/unit/test_config_and_rules.py::test_ft003_invalid_probability_rejected PASSED [ 52%]
+tests/unit/test_config_and_rules.py::test_ft005_streams_independent PASSED [ 54%]
+tests/unit/test_config_and_rules.py::test_ft016_conflicting_interventions_rejected PASSED [ 56%]
+tests/unit/test_config_and_rules.py::test_ft017_baseline_has_no_interventions PASSED [ 59%]
+tests/unit/test_config_and_rules.py::test_reference_case_8_4 PASSED      [ 61%]
+tests/unit/test_config_and_rules.py::test_ft007_valid_dataset_passes PASSED [ 63%]
+tests/unit/test_config_and_rules.py::test_fault_injection[G1-05-product_id-PRD-9999] PASSED [ 65%]
+tests/unit/test_config_and_rules.py::test_fault_injection[G1-06-customer_id-CUS-999999] PASSED [ 68%]
+tests/unit/test_config_and_rules.py::test_fault_injection[G1-08-event_date-value2] PASSED [ 70%]
+tests/unit/test_config_and_rules.py::test_fault_injection[G1-09-units-value3] PASSED [ 72%]
+tests/unit/test_config_and_rules.py::test_fault_injection[G1-10-net_revenue-value4] PASSED [ 75%]
+tests/unit/test_config_and_rules.py::test_fault_injection[G1-11-cogs-None] PASSED [ 77%]
+tests/unit/test_config_and_rules.py::test_fault_injection[G1-14-dataset_id-DS-other] PASSED [ 79%]
+tests/unit/test_config_and_rules.py::test_ft008_duplicate_transaction_rejected PASSED [ 81%]
+tests/unit/test_config_and_rules.py::test_ft013_negative_margin_permitted PASSED [ 84%]
+tests/unit/test_config_and_rules.py::test_g1_11_zero_and_negative_cogs[0.00-PASS] PASSED [ 86%]
+tests/unit/test_config_and_rules.py::test_g1_11_zero_and_negative_cogs[-10.00-FAIL] PASSED [ 88%]
+tests/unit/test_config_and_rules.py::test_ft022_private_field_detected PASSED [ 90%]
+tests/unit/test_r3.py::test_lock_mismatch_and_unpinned_detected PASSED   [ 93%]
+tests/unit/test_r3.py::test_missing_lock_is_not_compliant PASSED         [ 95%]
+tests/unit/test_r3.py::test_history_marks_only_current_release PASSED    [ 97%]
+tests/unit/test_r3.py::test_no_release_reads_nothing PASSED              [100%]
+
+======================== 42 passed, 2 skipped in 1.41s =========================

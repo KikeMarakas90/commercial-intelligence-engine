@@ -1,0 +1,6 @@
+scenario_id: S00
+scenario_version: "0.1.0"
+name: Stable Baseline
+description: No interventions.
+interventions: []
+expected_phenomena: []

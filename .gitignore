@@ -1,0 +1,16 @@
+__pycache__/
+.pytest_cache/
+*.egg-info/
+data/staging/*
+!data/staging/.gitkeep
+data/canonical/*
+!data/canonical/.gitkeep
+data/published/*
+!data/published/.gitkeep
+experiments/ground_truth/*
+!experiments/ground_truth/.gitkeep
+experiments/manifests/*
+!experiments/manifests/.gitkeep
+experiments/results/*
+!experiments/results/.gitkeep
+/generated-artifacts/

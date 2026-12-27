@@ -1,0 +1,46 @@
+specification_version: "0.1.0"
+engine_version: "0.1.0"
+execution:
+  mode: synthetic
+  seed: 42
+  scenario_id: S00
+calendar:
+  start_date: "2023-01-01"
+  end_date: "2025-12-31"
+  frequency: daily
+population:
+  products: 30
+  categories: 3
+  customers: 500
+  regions: 3
+  channels: 2
+commercial:
+  currency_code: USD
+  uom_code: EA
+  price_min: 20.00
+  price_max: 150.00
+  cost_ratio_min: 0.50
+  cost_ratio_max: 0.75
+  weekly_purchase_probability: 0.25
+  mean_order_units: 10
+# Proposed resolutions of ID-03, ID-04, ID-05 (not yet authorized)
+generative:
+  initial_customer_share: 1.00      # <1 acquires the rest over the horizon and adds a growth trend
+  propensity_gamma_shape: 4.0       # mean-1 heterogeneity
+  order_size_gamma_shape: 8.0       # mean-1 heterogeneity
+  demand_weight_sigma: 0.50         # lognormal product weight
+  preference_sigma: 0.50            # lognormal customer x category preference
+  price_noise_sigma: 0.03           # mean-1 lognormal, product x day
+  cost_noise_sigma: 0.02            # mean-1 lognormal, product x day
+  segments: 3
+seasonality:
+  enabled: true
+  annual_amplitude: 0.15
+validation:
+  strict_schema: true
+  enforce_referential_integrity: true
+  require_reproducibility: true
+storage:
+  format: parquet
+  database: duckdb
+  preserve_last_valid_release: true

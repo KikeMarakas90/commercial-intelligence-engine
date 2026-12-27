@@ -1,0 +1,7 @@
+scenario_id: S03
+scenario_version: "0.1.0"
+name: Portfolio Mix Shift
+description: Selection weight of category CAT-001 increases 50% (ID-06 proposal).
+interventions:
+  - {intervention_id: INT-S03-001, target: product_mix, mechanism: multiplicative, magnitude: 0.50, start_date: "2025-01-01", end_date: null, scope: {type: category, members: [CAT-001]}}
+expected_phenomena: [mix_shift]

@@ -1,0 +1,7 @@
+scenario_id: S02
+scenario_version: "0.1.0"
+name: Demand Contraction
+description: Global -18% demand intensity.
+interventions:
+  - {intervention_id: INT-S02-001, target: demand_intensity, mechanism: multiplicative, magnitude: -0.18, start_date: "2025-01-01", end_date: null, scope: {type: global}}
+expected_phenomena: [demand_contraction]

@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CT-009 ground truth record",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["intervention_id", "scenario_id", "target_variable", "mechanism", "magnitude", "effective_start", "effective_end", "scope_type", "scope_members", "configuration_hash"],
+  "properties": {
+    "intervention_id": {"type": "string"},
+    "scenario_id": {"type": "string"},
+    "target_variable": {"enum": ["unit_cost", "realized_price", "demand_intensity", "product_mix"]},
+    "mechanism": {"const": "multiplicative"},
+    "magnitude": {"type": "number", "exclusiveMinimum": -1},
+    "effective_start": {"type": "string", "format": "date"},
+    "effective_end": {"type": ["string", "null"]},
+    "scope_type": {"enum": ["global", "category", "product"]},
+    "scope_members": {"type": "array", "items": {"type": "string"}},
+    "configuration_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$"}
+  }
+}

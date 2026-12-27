@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CT-010 run manifest",
+  "type": "object",
+  "required": ["manifest_version", "run_id", "dataset_id", "engine_version", "git_commit", "execution_mode", "scenario_id", "scenario_version", "seed", "random_stream_version", "canonicalization_version", "config_hash", "dataset_hash", "table_hashes", "ground_truth_hash", "dependency_lock_hash", "runtime", "started_at", "completed_at", "validation", "publication_status"],
+  "properties": {
+    "execution_mode": {"const": "SYNTHETIC"},
+    "publication_status": {"enum": ["NOT_PUBLISHED", "PUBLISHED", "REJECTED"]}
+  }
+}

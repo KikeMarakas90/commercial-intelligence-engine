@@ -1,0 +1,34 @@
+modules = ["python-3.12"]
+run = "streamlit run dashboard/app.py --server.address 0.0.0.0 --server.port 5000 --server.headless true"
+
+[[ports]]
+localPort = 5000
+externalPort = 5000
+
+[[ports]]
+localPort = 8501
+externalPort = 80
+
+[workflows]
+runButton = "Project"
+
+[[workflows.workflow]]
+name = "Project"
+mode = "parallel"
+author = "agent"
+
+[[workflows.workflow.tasks]]
+task = "workflow.run"
+args = "Start application"
+
+[[workflows.workflow]]
+name = "Start application"
+author = "agent"
+
+[workflows.workflow.metadata]
+outputType = "webview"
+
+[[workflows.workflow.tasks]]
+task = "shell.exec"
+args = "streamlit run dashboard/app.py --server.address 0.0.0.0 --server.port 5000 --server.headless true --server.corsAllowedOrigins \"https://${REPLIT_DEV_DOMAIN}\""
+waitForPort = 5000

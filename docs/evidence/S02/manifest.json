@@ -1,0 +1,63 @@
+{
+  "canonicalization_version": "0.1.0",
+  "completed_at": "2026-12-27T04:16:15.311025+00:00",
+  "config_hash": "08644a23aa1ae4d5ec477e5acf5e3497a6beb78080a940f642defa089983e26e",
+  "dataset_hash": "a6fa5a05f504a7b022305777da244bdd7e0c9e464012f6ad61a3000a3122df4d",
+  "dataset_id": "DS-a6fa5a05f504a7b022305777da244bdd7e0c9e464012f6ad61a3000a3122df4d",
+  "dependency_lock_hash": "4ebf01250065fc3d60d91bb73e1ae682c56a8cfbe939cf3f1a97e4c11327fb99",
+  "engine_version": "0.1.0",
+  "execution_mode": "SYNTHETIC",
+  "git_commit": null,
+  "ground_truth_hash": "234d8eacc5b18e5b99d4392025b29ab1a1eea9124dfabeade05feab8df368ad8",
+  "manifest_version": "0.1.0",
+  "publication_status": "REJECTED",
+  "random_stream_version": "0.1.0",
+  "row_counts": {
+    "dim_category": 3,
+    "dim_channel": 2,
+    "dim_customer": 500,
+    "dim_dataset": 1,
+    "dim_date": 1096,
+    "dim_product": 30,
+    "dim_region": 3,
+    "fact_transactions": 19544
+  },
+  "run_id": "RUN-63568833-56f4-4b1a-8c43-4a9b6e18a12e",
+  "runtime": {
+    "numpy_version": "2.5.3",
+    "packages": {
+      "PyYAML": "6.0.3",
+      "duckdb": null,
+      "numpy": "2.5.3",
+      "pandas": "3.0.5",
+      "pyarrow": null,
+      "pydantic": "2.13.5",
+      "streamlit": null
+    },
+    "platform": "Linux-6.18.44-fc-v5796-x86_64-with-glibc2.39",
+    "python_version": "3.13.18"
+  },
+  "scenario_id": "S02",
+  "scenario_version": "0.1.0",
+  "seed": 42,
+  "started_at": "2026-12-27T04:16:13.724796+00:00",
+  "storage_backend": "UNAVAILABLE",
+  "table_hashes": {
+    "dim_category": "559fbcef80330a21be22f653a113fc0bd0c772fa92808f3d37944d6da8842d00",
+    "dim_channel": "f08b59ddbe63ae04353668b0aa22d8109448b0f50d8cd489f16b667249426556",
+    "dim_customer": "2c41d8fc314b4cfc38ffa3e5653c0a52c7f3ca6570ef49ac8899fc13c7114a13",
+    "dim_dataset": "f5524fcb06a331b00302bdd62476d763367ec5c2721979d1d3569ddd14a2bab9",
+    "dim_date": "3639a47eeff241e0dda1633dbbe7e09c9a8ac748588440dbd81aec7f56dae9f8",
+    "dim_product": "2bf7668d16cc5dfe069cffa68f10e9b9efb0592213586b03be000adf86d17312",
+    "dim_region": "2fdf3980553ae7eb01c85fdeb5d7f8a71bb6d753034df522b4fbd8c2979d6ff4",
+    "fact_transactions": "cad1e7f57ecb5e4170ca371bc839b6e37f179bfa33694a34dad5c7742073bf84"
+  },
+  "validation": {
+    "G1": "NOT_EXECUTED",
+    "G2": "NOT_EXECUTED",
+    "G3": "NOT_APPLICABLE",
+    "G4": "NOT_APPLICABLE",
+    "G5": "NOT_APPLICABLE",
+    "G6": "NOT_APPLICABLE"
+  }
+}

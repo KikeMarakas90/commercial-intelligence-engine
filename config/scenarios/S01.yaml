@@ -1,0 +1,7 @@
+scenario_id: S01
+scenario_version: "0.1.0"
+name: Price Shock
+description: Global +8% realized price.
+interventions:
+  - {intervention_id: INT-S01-001, target: realized_price, mechanism: multiplicative, magnitude: 0.08, start_date: "2025-01-01", end_date: null, scope: {type: global}}
+expected_phenomena: [price_level_shift]

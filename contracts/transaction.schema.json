@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "CT-001 canonical transaction (serialized form)",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["dataset_id", "transaction_id", "event_date", "product_id", "customer_id", "region_id", "channel_id", "units", "net_revenue", "cogs", "currency_code", "uom_code"],
+  "properties": {
+    "dataset_id": {"type": "string", "pattern": "^DS-[0-9a-f]{64}$"},
+    "transaction_id": {"type": "string", "pattern": "^TXN-[0-9]{9}$"},
+    "event_date": {"type": "string", "format": "date"},
+    "product_id": {"type": "string", "pattern": "^PRD-[0-9]{4}$"},
+    "customer_id": {"type": "string", "pattern": "^CUS-[0-9]{6}$"},
+    "region_id": {"type": "string", "pattern": "^REG-[0-9]{3}$"},
+    "channel_id": {"type": "string", "pattern": "^CHN-[0-9]{3}$"},
+    "units": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{4}$"},
+    "net_revenue": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}$"},
+    "cogs": {"type": "string", "pattern": "^[0-9]+\\.[0-9]{2}$"},
+    "currency_code": {"const": "USD"},
+    "uom_code": {"const": "EA"}
+  }
+}

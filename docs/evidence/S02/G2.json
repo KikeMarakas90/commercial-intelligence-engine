@@ -1,0 +1,143 @@
+{
+  "checks": {
+    "G2-01": {
+      "check_id": "G2-01",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-02": {
+      "check_id": "G2-02",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-03": {
+      "check_id": "G2-03",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-04": {
+      "check_id": "G2-04",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-05": {
+      "check_id": "G2-05",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-06": {
+      "check_id": "G2-06",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-07": {
+      "check_id": "G2-07",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-08": {
+      "check_id": "G2-08",
+      "detail": "",
+      "evidence_type": "INDEPENDENT_REGENERATION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-09": {
+      "check_id": "G2-09",
+      "detail": "",
+      "evidence_type": "CONTROLLED_FIXTURE",
+      "fixture_version": "0.1.0",
+      "status": "PASS",
+      "verification_scope": "ENGINE_PROPERTY",
+      "violations": 0
+    },
+    "G2-10": {
+      "check_id": "G2-10",
+      "detail": "",
+      "evidence_type": "ARTIFACT_INSPECTION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    },
+    "G2-11": {
+      "check_id": "G2-11",
+      "detail": "",
+      "evidence_type": "CONTROLLED_FIXTURE",
+      "fixture_version": "0.1.0",
+      "status": "PASS",
+      "verification_scope": "ENGINE_PROPERTY",
+      "violations": 0
+    },
+    "G2-12": {
+      "check_id": "G2-12",
+      "detail": "13981 pre-intervention rows compared, onset 2025-01-01",
+      "evidence_type": "FIXTURE_AND_FULL_SCALE_BASELINE",
+      "fixture_version": "0.1.0",
+      "status": "PASS",
+      "verification_scope": "COMPOSITE",
+      "violations": 0
+    },
+    "G2-13": {
+      "check_id": "G2-13",
+      "detail": "13981 pre-intervention rows compared, onset 2025-01-01",
+      "evidence_type": "FIXTURE_AND_FULL_SCALE_BASELINE",
+      "fixture_version": "0.1.0",
+      "status": "PASS",
+      "verification_scope": "COMPOSITE",
+      "violations": 0
+    },
+    "G2-14": {
+      "check_id": "G2-14",
+      "detail": "duckdb/pyarrow not installed",
+      "evidence_type": "ARTIFACT_INSPECTION",
+      "fixture_version": null,
+      "status": "NOT_EXECUTED",
+      "verification_scope": "RUN",
+      "violations": null
+    },
+    "G2-15": {
+      "check_id": "G2-15",
+      "detail": "",
+      "evidence_type": "ARTIFACT_INSPECTION",
+      "fixture_version": null,
+      "status": "PASS",
+      "verification_scope": "RUN",
+      "violations": 0
+    }
+  },
+  "executed_at": "2026-12-27T04:16:15.310950+00:00",
+  "gate": "G2",
+  "run_id": "RUN-63568833-56f4-4b1a-8c43-4a9b6e18a12e",
+  "status": "NOT_EXECUTED"
+}

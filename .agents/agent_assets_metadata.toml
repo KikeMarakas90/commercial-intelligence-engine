@@ -1,0 +1,16 @@
+uploads = []
+generated = []
+
+[[outputs]]
+id = "X5ekXEQVBe_UkBRyXuV5x"
+uri = "file://generated-artifacts/cie-results.csv"
+type = "table"
+title = "CIE r3 results"
+description = "Updated CSV with r3 tests, five scenario runs, G2-15, release persistence, and the timed S00 run."
+logical_id = "3c720dc2-0329-499f-9d57-b7f97288ca45"
+content_hash = "sha256:00dbf73da83ab6d4c0fcef9cb19fad30cb021f18203cc461f377fa0920106e8c"
+size = 1998
+mtime_ms = 1798348268967
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:99e6a66b-efc0-492d-8f5b-a3981528315d/3c720dc2-0329-499f-9d57-b7f97288ca45/72f78dee-9959-4975-ad01-7c64e0e87df2"
+storage_version_token = "1798348280739431"
+content_type = "text/csv"

@@ -1,0 +1,1595 @@
+CIE-IMP-001 — Computational Foundation Implementation Specification
+
+Commercial Intelligence Engine | Version 0.1.0
+
+Specification status
+
+PROPOSED
+
+Parent architecture
+
+CIE-ARCH-001 v0.1.0
+
+Target release
+
+CIE v0.1.0
+
+Workstream
+
+Computational Foundation
+
+Deployment target
+
+Replit
+
+Validation gates
+
+G1 · G2
+
+Date
+
+2026-12-26
+
+Implementation
+
+NOT STARTED
+
+Computational verification
+
+NOT EXECUTED
+
+Mantengo el identificador CIE-IMP-001, en lugar de CE-IMP-001, para preservar la consistencia con el namespace establecido en CIE-ARCH-001.
+
+Esta especificación no reabre la arquitectura general. Su propósito es traducir las decisiones arquitectónicas propuestas en requisitos implementables, contratos verificables y criterios de aceptación para el primer incremento funcional.
+
+1. Implementation objective
+
+Construir la fundación computacional mínima del Commercial Intelligence Engine, capaz de producir datasets comerciales sintéticos deterministas, semánticamente consistentes, trazables y persistentes, que puedan ser consumidos posteriormente por los motores PVM, PVMC, Cohort Analytics y Drift Detection.
+
+1.1 Foundation hypothesis
+
+Una configuración experimental versionada, ejecutada bajo condiciones computacionales equivalentes, puede producir un dataset comercial canónico reproducible que satisfaga los contratos de identidad, integridad, procedencia y persistencia definidos por la arquitectura.
+
+1.2 Expected deliverable
+
+Al concluir CIE v0.1.0, deberá ser posible ejecutar el siguiente flujo desde Replit o un entorno Python local:
+
+El resultado de esta fase no será todavía un motor de inteligencia comercial completo. Será una fundación computacional validada sobre la cual podrán construirse las capacidades analíticas posteriores.
+
+2. Implementation scope
+
+2.1 In scope
+
+Requirement ID	Capability	Deliverable
+FND-001	Configuration management	Versioned configuration
+FND-002	Canonical contracts	Transaction and dimension schemas
+FND-003	Population generation	Persistent product and customer identities
+FND-004	Transaction generation	Deterministic commercial observations
+FND-005	Intervention execution	Controlled experimental shocks
+FND-006	Ground truth isolation	Independent intervention records
+FND-007	Data validation	Structural and relational checks
+FND-008	Persistence	DuckDB and Parquet
+FND-009	Reproducibility	Canonical hashes and manifests
+FND-010	Pipeline orchestration	Controlled execution lifecycle
+FND-011	Publication	Last-valid-release mechanism
+FND-012	Verification	G1 and G2 evidence package
+FND-013	Demonstration	Minimal Foundation Explorer
+
+2.2 Out of scope
+
+Permanecen fuera de esta implementación PVM, PVMC, cálculo formal de cohortes, detectores estadísticos, clasificación de señales comerciales, conectores externos, FastAPI público y certificación de capacidades analíticas.
+
+Margin Compression sí estará representado en el generador mediante intervenciones controladas sobre precio, costo y demanda. Sin embargo, su atribución económica y detección formal corresponden a releases posteriores.
+
+3. Architecture traceability
+
+La implementación deberá mantener trazabilidad directa hacia CIE-ARCH-001.
+
+Parent component	Implementation disposition
+C01 — Population Generator	Implement
+C02 — Behavioral Generator	Implement
+C03 — Intervention Engine	Implement
+C04 — External Source Adapter	Deferred
+C05 — Data Contract Validator	Implement
+C06 — Canonical Data Processor	Implement
+C07 — Metric Registry	Deferred
+C08 — Economic Attribution Engine	Deferred
+C09 — Cohort Engine	Deferred
+C10 — Drift Detection Engine	Deferred
+C11 — Signal Intelligence Engine	Deferred
+C12 — Experimental Evaluator	Foundation checks only
+C13 — Pipeline Orchestrator	Implement
+C14 — Run & Release Registry	Implement
+C15 — Consumption Gateway	Minimal read-only interface
+
+No se crearán implementaciones ficticias de los componentes diferidos para aparentar completitud arquitectónica.
+
+4. Physical implementation baseline
+
+4.1 Repository structure
+
+La estructura inicial será deliberadamente más pequeña que la arquitectura física objetivo.
+
+commercial-intelligence-engine/
+│
+├── config/
+│   ├── defaults.yaml
+│   └── scenarios/
+│       ├── S00.yaml
+│       ├── S01.yaml
+│       ├── S02.yaml
+│       ├── S03.yaml
+│       └── S08-A.yaml
+│
+├── contracts/
+│   ├── transaction.schema.json
+│   ├── intervention.schema.json
+│   └── run_manifest.schema.json
+│
+├── src/
+│   └── cie/
+│       ├── __init__.py
+│       ├── __main__.py
+│       ├── config.py
+│       ├── contracts.py
+│       ├── simulation/
+│       │   ├── population.py
+│       │   ├── behavior.py
+│       │   ├── interventions.py
+│       │   └── random_streams.py
+│       ├── ingestion/
+│       │   └── validation.py
+│       ├── storage/
+│       │   ├── duckdb.py
+│       │   ├── hashing.py
+│       │   └── schema.sql
+│       ├── validation/
+│       │   └── foundation.py
+│       └── orchestration/
+│           ├── pipeline.py
+│           └── publication.py
+│
+├── dashboard/
+│   └── app.py
+│
+├── data/
+│   ├── staging/
+│   ├── canonical/
+│   └── published/
+│
+├── experiments/
+│   ├── ground_truth/
+│   ├── manifests/
+│   └── results/
+│
+├── tests/
+│   ├── unit/
+│   ├── integration/
+│   └── invariants/
+│
+├── docs/
+│   ├── architecture/
+│   └── specifications/
+│
+├── pyproject.toml
+├── requirements.lock
+├── .replit
+├── .gitignore
+└── README.md
+
+4.2 Runtime dependencies
+
+Dependency	Responsibility
+Python 3.12	Runtime propuesto
+NumPy	Generación pseudoaleatoria
+pandas	Manipulación tabular
+DuckDB	Persistencia y consultas
+PyArrow	Serialización Parquet
+Pydantic	Validación de configuración y contratos
+PyYAML	Configuración declarativa
+pytest	Verificación automatizada
+Streamlit	Foundation Explorer
+
+SciPy, Plotly, FastAPI y Uvicorn podrán incorporarse cuando sus capacidades sean necesarias.
+
+Las versiones exactas deberán resolverse y fijarse mediante un dependency lock después de comprobar su compatibilidad efectiva en Replit.
+
+5. Configuration architecture
+
+5.1 Configuration hierarchy
+
+El motor deberá resolver su configuración mediante una precedencia explícita:
+
+01
+
+Engine defaultsParámetros base versionados.
+
+02
+
+Scenario configurationIntervenciones y parámetros específicos.
+
+03
+
+Authorized runtime overridesSemilla y parámetros permitidos para la ejecución.
+
+04
+
+Resolved configurationConfiguración efectiva, validada y registrada.
+
+Los parámetros no reconocidos deberán producir un error de validación. No se permitirán configuraciones parcialmente ignoradas.
+
+5.2 Default configuration
+
+Asset: config/defaults.yaml
+
+specification_version: "0.1.0"
+engine_version: "0.1.0"
+execution:
+  mode: synthetic
+  seed: 42
+  scenario_id: S00
+calendar:
+  start_date: "2023-01-01"
+  end_date: "2025-12-31"
+  frequency: daily
+population:
+  products: 30
+  categories: 3
+  customers: 500
+  regions: 3
+  channels: 2
+commercial:
+  currency_code: USD
+  uom_code: EA
+  price_min: 20.00
+  price_max: 150.00
+  cost_ratio_min: 0.50
+  cost_ratio_max: 0.75
+  weekly_purchase_probability: 0.25
+  mean_order_units: 10
+seasonality:
+  enabled: true
+  annual_amplitude: 0.15
+validation:
+  strict_schema: true
+  enforce_referential_integrity: true
+  require_reproducibility: true
+storage:
+  format: parquet
+  database: duckdb
+  preserve_last_valid_release: true
+
+Los parámetros comerciales son valores sintéticos iniciales. No representan estimaciones de un mercado, industria o empresa real.
+
+La fecha de inicio y cierre se fija explícitamente para evitar que el uso de la fecha actual introduzca variabilidad entre ejecuciones.
+
+6. Canonical data contracts
+
+6.1 Entity identity
+
+Todas las identidades deberán ser deterministas y estar asociadas a un dataset.
+
+Entity	Identifier example	Cardinality inicial
+Product	PRD-0001	30
+Category	CAT-001	3
+Customer	CUS-000001	500
+Region	REG-001	3
+Channel	CHN-001	2
+Dataset	DS-	Por dataset lógico
+Transaction	TXN-000000001	Emergente
+Run	RUN-	Por ejecución
+
+Se distingue entre identidad lógica de datos e identidad operacional de ejecución.
+
+Dos ejecuciones equivalentes podrán tener diferentes run_id, pero deberán producir el mismo dataset_id y hash lógico de contenido.
+
+6.2 Canonical transaction schema — CT-001
+
+Field	Physical type	Constraint
+dataset_id	VARCHAR	Not null
+transaction_id	VARCHAR	Not null
+event_date	DATE	Valid observation window
+product_id	VARCHAR	Valid product reference
+customer_id	VARCHAR	Valid customer reference
+region_id	VARCHAR	Valid region reference
+channel_id	VARCHAR	Valid channel reference
+units	DECIMAL(18,4)	Greater than zero
+net_revenue	DECIMAL(20,2)	Greater than zero
+cogs	DECIMAL(20,2)	Non-negative; required for synthetic data
+currency_code	VARCHAR	USD for initial profile
+uom_code	VARCHAR	EA for initial profile
+
+Primary key: (dataset_id, transaction_id).
+
+Se utilizarán valores monetarios aditivos como observaciones canónicas. Los precios y costos unitarios realizados podrán derivarse posteriormente mediante ratios gobernados.
+
+No se establecerá una restricción que obligue a COGS a ser inferior a Revenue. Las transacciones con margen negativo son económicamente posibles y pueden ser necesarias para escenarios experimentales.
+
+6.3 Product dimension — CT-002
+
+Field	Type	Responsibility
+dataset_id	VARCHAR	Dataset context
+product_id	VARCHAR	Product identity
+product_name	VARCHAR	Display label
+category_id	VARCHAR	Category membership
+uom_code	VARCHAR	Commercial unit
+
+6.4 Customer dimension — CT-003
+
+Field	Type	Responsibility
+dataset_id	VARCHAR	Dataset context
+customer_id	VARCHAR	Customer identity
+customer_segment	VARCHAR	Behavioral segmentation
+region_id	VARCHAR	Initial geographic assignment
+preferred_channel_id	VARCHAR	Channel preference
+
+La fecha latente de adquisición, la propensión de abandono y las preferencias generativas detalladas deberán permanecer en el contexto experimental privado.
+
+El futuro Cohort Engine deberá inferir las cohortes observadas a partir de las transacciones disponibles, sin consultar directamente los estados latentes del generador.
+
+6.5 Supporting dimensions
+
+Contract ID	Asset	Key
+CT-004	dim_date	dataset_id × event_date
+CT-005	dim_region	dataset_id × region_id
+CT-006	dim_channel	dataset_id × channel_id
+CT-007	dim_dataset	dataset_id
+CT-008	dim_category	dataset_id × category_id
+
+Todas las relaciones deberán verificarse dentro del contexto del dataset. No se permitirá resolver una referencia utilizando accidentalmente una dimensión perteneciente a otra ejecución experimental.
+
+7. Deterministic simulation engine
+
+7.1 Simulation boundary
+
+El generador representará un sistema comercial simplificado en el cual las transacciones emergen de la interacción entre poblaciones, condiciones ambientales, comportamiento comercial e intervenciones experimentales.
+
+No pretende replicar exhaustivamente el comportamiento de un mercado real.
+
+Computational Foundation — Generative Model
+
+7.2 Random stream specification
+
+Requirement: FND-001, FND-004, FND-009.
+
+La generación pseudoaleatoria deberá utilizar subflujos identificados explícitamente, evitando depender del orden en que los módulos solicitan números aleatorios.
+
+Stream ID	Responsibility
+RNG-01	Product population
+RNG-02	Customer population
+RNG-03	Customer acquisition
+RNG-04	Purchase occurrence
+RNG-05	Order quantity
+RNG-06	Product selection
+RNG-07	Price variability
+RNG-08	Cost variability
+RNG-09	Customer lifecycle
+RNG-10	Transient anomalies
+
+Implementación de referencia:
+
+from numpy.random import SeedSequence, Generator, PCG64
+STREAM_IDS = {
+    "product_population": 1,
+    "customer_population": 2,
+    "customer_acquisition": 3,
+    "purchase_occurrence": 4,
+    "order_quantity": 5,
+    "product_selection": 6,
+    "price_variability": 7,
+    "cost_variability": 8,
+    "customer_lifecycle": 9,
+    "transient_anomalies": 10,
+}
+def get_rng(master_seed: int, stream: str) -> Generator:
+    stream_id = STREAM_IDS[stream]
+    sequence = SeedSequence(
+        entropy=master_seed,
+        spawn_key=(stream_id,)
+    )
+    return Generator(PCG64(sequence))
+
+Esta implementación refina la propuesta original basada en spawn(), asignando identificadores persistentes a los subflujos.
+
+Agregar un nuevo subflujo no deberá modificar la asignación de los existentes.
+
+La reproducibilidad exacta seguirá estando condicionada por la versión del motor, las dependencias, los algoritmos y el orden determinista de procesamiento.
+
+7.3 Product population model
+
+Cada producto tendrá los siguientes parámetros generativos:
+
+Variable	Meaning	Distribution propuesta
+	Base price	Uniform
+	Base cost-to-price ratio	Uniform
+	Base unit cost	Derived
+	Relative demand weight	Lognormal
+	Category membership	Balanced assignment
+
+El costo unitario base se define como:
+
+c_i^0=p_i^0r_i^c
+
+Control importante: el costo unitario posterior deberá evolucionar independientemente del precio realizado.
+
+Si el costo se recalculara constantemente como porcentaje del precio actual, el generador introduciría una dependencia artificial que dificultaría aislar Price Effect, Cost Effect y Margin Compression.
+
+7.4 Customer population model
+
+Cada cliente tendrá atributos generativos persistentes.
+
+Variable	Meaning
+	Latent acquisition date
+	Purchase propensity
+	Expected order size
+	Product preference weight
+	Region assignment
+	Channel preference
+	Latent commercial state
+
+Para la fundación se propone un modelo mínimo de clientes potenciales y clientes habilitados para comprar a partir de su fecha de adquisición.
+
+La dinámica estocástica de abandono y reactivación se incorporará cuando se implemente S04 — Customer Attrition.
+
+No es necesario construir todavía un modelo conductual complejo para validar G1 y G2.
+
+7.5 Purchase occurrence model
+
+La actividad comercial se evaluará diariamente para cada cliente elegible.
+
+La probabilidad semanal configurada se convertirá en una probabilidad diaria equivalente, bajo el supuesto simplificador de oportunidades independientes y homogéneas:
+
+p_{daily}=1-(1-p_{weekly})^{1/7}
+
+La probabilidad efectiva de compra será:
+
+\pi_{j,t}=
+\operatorname{clip}
+\left(
+f_j S_t D_{j,t},0,1
+\right)
+
+Donde:
+
+* : propensión diaria base.
+* : factor estacional.
+* : multiplicador de demanda aplicable.
+
+La ocurrencia de compra se modelará mediante:
+
+X_{j,t}\sim Bernoulli(\pi_{j,t})
+
+Cuando exista una compra, el generador seleccionará un producto elegible y generará una cantidad positiva.
+
+Para el MVP, cada evento de compra generará una línea transaccional. Los pedidos multilínea podrán incorporarse posteriormente sin modificar el significado del grano canónico.
+
+7.6 Seasonality model
+
+Se propone una función estacional anual:
+
+S_t=1+A\sin\left(\frac{2\pi t}{365.25}\right)
+
+Con:
+
+A=0.15
+
+La estacionalidad modifica la intensidad comercial esperada, pero no representa por sí misma un cambio estructural.
+
+Seasonality & Regime Demonstrator
+
+Seasonal amplitude
+
+15%
+
+Demand intervention
+
+-18%
+
+Baseline intensity
+
+Intervened intensity
+
+Visualización de la función generativa esperada. No incluye realizaciones aleatorias ni representa una ejecución del motor.
+
+7.7 Transaction economics
+
+Para cada evento comercial:
+
+q_{j,i,t}=1+Poisson(\lambda_j)
+
+El parámetro se calibrará de forma que la cantidad esperada coincida con el tamaño medio de pedido configurado.
+
+El precio realizado se define como:
+
+p_{i,t}=p_i^0I_{i,t}^{p}\epsilon_{i,t}^{p}
+
+El costo unitario se define independientemente:
+
+c_{i,t}=c_i^0I_{i,t}^{c}\epsilon_{i,t}^{c}
+
+Donde representa intervenciones y representa variabilidad estocástica positiva.
+
+Finalmente:
+
+Revenue_{j,i,t}=q_{j,i,t}p_{i,t}COGS_{j,i,t}=q_{j,i,t}c_{i,t}
+
+Los importes monetarios se convertirán a valores decimales con una política explícita de redondeo a dos posiciones.
+
+Política propuesta: ROUND_HALF_EVEN aplicado a nivel de línea transaccional.
+
+Los valores agregados deberán obtenerse sumando los importes canónicos, no reconstruyéndolos a partir de precios unitarios redondeados.
+
+8. Scenario and intervention specification
+
+8.1 Initial scenario matrix
+
+Los cinco escenarios fundacionales aprobables deberán compartir una población y un modelo generativo común.
+
+Scenario	Price	Demand	Mix	Cost
+S00 — Stable Baseline	—	—	—	—
+S01 — Price Shock	+8%	—	—	—
+S02 — Demand Contraction	—	−18%	—	—
+S03 — Portfolio Mix Shift	—	—	Reweighted	—
+S08-A — Margin Compression	+2%	+10%	—	+15%
+
+Las magnitudes representan modificaciones a parámetros generativos, no resultados agregados garantizados.
+
+8.2 Scenario timing
+
+Phase	Period	Responsibility
+Reference regime	Jan 2023 – Dec 2024	Stable historical observations
+Intervention onset	Jan 2025	Controlled structural change
+Observation regime	Jan 2025 – Dec 2025	Post-intervention behavior
+
+Los 24 meses iniciales permiten disponer de dos ciclos estacionales antes de la intervención. Su suficiencia estadística para los detectores futuros deberá evaluarse posteriormente.
+
+8.3 Scenario configuration — S08-A
+
+Asset: config/scenarios/S08-A.yaml
+
+scenario_id: S08-A
+scenario_version: "0.1.0"
+name: Cost-driven Margin Compression
+description: >
+  Cost inflation exceeds price growth while
+  commercial demand intensity increases.
+interventions:
+  - intervention_id: INT-S08A-001
+    target: unit_cost
+    mechanism: multiplicative
+    magnitude: 0.15
+    start_date: "2025-01-01"
+    end_date: null
+    scope:
+      type: global
+  - intervention_id: INT-S08A-002
+    target: realized_price
+    mechanism: multiplicative
+    magnitude: 0.02
+    start_date: "2025-01-01"
+    end_date: null
+    scope:
+      type: global
+  - intervention_id: INT-S08A-003
+    target: demand_intensity
+    mechanism: multiplicative
+    magnitude: 0.10
+    start_date: "2025-01-01"
+    end_date: null
+    scope:
+      type: global
+expected_phenomena:
+  - margin_compression
+  - cost_price_divergence
+  - potential_revenue_profit_divergence
+
+expected_phenomena pertenece al contexto experimental. No deberá exponerse como input de los futuros detectores.
+
+8.4 Margin Compression reference case
+
+Para verificar posteriormente la integridad matemática del escenario, se conservará un caso determinista de referencia independiente del generador estocástico.
+
+Variable	Baseline	Intervention
+Units	10,000	11,000
+ASP	$100.00	$102.00
+Unit Cost	$60.00	$69.00
+Revenue	$1,000,000	$1,122,000
+COGS	$600,000	$759,000
+Gross Profit	$400,000	$363,000
+Gross Margin	40.00%	32.35%
+
+Revenue variation
+
++12.20%
+
+Gross profit variation
+
+−9.25%
+
+Gross margin compression
+
+−7.65 pp
+
+Gross profit destruction
+
+−$37,000
+
+Reference Gross Profit Bridge
+
+Fixture matemático para la futura validación de PVMC. Mix = 0 por tratarse de un único producto.
+
+Este caso corrige las magnitudes ilustrativas utilizadas en la discusión inicial de Margin Compression y establece una referencia aritméticamente consistente.
+
+No constituye evidencia de que el generador o el motor PVMC hayan sido implementados.
+
+8.5 Intervention execution rules
+
+El Intervention Engine deberá cumplir las siguientes reglas:
+
+Rule ID	Requirement
+INT-R01	Aplicar intervenciones únicamente dentro de su ventana temporal
+INT-R02	Respetar el alcance de entidades definido
+INT-R03	No modificar retrospectivamente observaciones previas
+INT-R04	Registrar los parámetros efectivos aplicados
+INT-R05	Rechazar mecanismos no reconocidos
+INT-R06	Rechazar intervenciones incompatibles sobre el mismo target y periodo
+INT-R07	Preservar el escenario S00 sin intervenciones
+INT-R08	No modificar los contratos canónicos
+
+Para esta versión, las intervenciones sobre un mismo target con ventanas superpuestas serán rechazadas. No se introducirá todavía un sistema complejo de precedencia o composición.
+
+9. Ground truth architecture
+
+9.1 Separation policy
+
+El sistema deberá producir dos universos de información independientes.
+
+Observable Data
+
+Transacciones
+
+Identidades comerciales
+
+Fechas observadas
+
+Revenue y COGS
+
+Accesible para los motores analíticos.
+
+Experimental Ground Truth
+
+Intervenciones
+
+Estados latentes
+
+Parámetros generativos
+
+Mecanismos esperados
+
+Reservado para evaluación experimental.
+
+9.2 Ground truth contract — CT-009
+
+Field	Responsibility
+intervention_id	Identidad de intervención
+scenario_id	Contexto experimental
+target_variable	Variable intervenida
+mechanism	Mecanismo de modificación
+magnitude	Intensidad configurada
+effective_start	Inicio efectivo
+effective_end	Fin efectivo
+scope_type	Tipo de alcance
+scope_members	Entidades afectadas
+configuration_hash	Linaje de configuración
+
+El ground truth deberá almacenarse fuera del DuckDB publicado para consumo analítico.
+
+La separación inicial será lógica y física a nivel de archivos e interfaces. No deberá interpretarse como una frontera de seguridad fuerte frente a código con acceso completo al filesystem.
+
+9.3 Counterfactual comparability
+
+Una capacidad especialmente relevante será preservar la comparabilidad entre escenarios.
+
+Si S00 y S08-A utilizan la misma semilla, población y parámetros estructurales, las diferencias experimentales deberán originarse en las intervenciones configuradas y sus consecuencias generativas.
+
+Para reducir el riesgo de divergencia artificial de secuencias aleatorias, el generador deberá utilizar un orden estable de entidades y oportunidades temporales. Cuando sea necesario, las realizaciones aleatorias deberán preasignarse a oportunidades comparables antes de aplicar las intervenciones.
+
+Esto permite utilizar common random numbers para comparaciones experimentales controladas.
+
+No implica que las diferencias observadas en datasets reales puedan interpretarse causalmente de la misma manera.
+
+10. Persistence specification
+
+10.1 Storage responsibilities
+
+Storage asset	Responsibility
+Parquet	Snapshot canónico portable
+DuckDB	Consulta y validación relacional
+JSON manifest	Identidad y procedencia de ejecución
+JSON/Parquet ground truth	Evidencia experimental privada
+JSON validation report	Resultados de gates
+Release pointer	Identificación del último release válido
+
+10.2 Dataset storage structure
+
+data/
+├── staging/
+│   └── RUN-<uuid>/
+│
+├── canonical/
+│   └── DS-<content-id>/
+│       ├── fact_transactions.parquet
+│       ├── dim_product.parquet
+│       ├── dim_customer.parquet
+│       ├── dim_date.parquet
+│       ├── dim_region.parquet
+│       ├── dim_channel.parquet
+│       ├── dim_category.parquet
+│       ├── dim_dataset.parquet
+│       └── foundation.duckdb
+│
+└── published/
+    └── current_release.json
+
+Los datasets publicados deberán tratarse como snapshots inmutables por convención y controles de aplicación.
+
+Un refresh no deberá sobrescribir directamente el dataset publicado.
+
+10.3 DuckDB logical schemas
+
+Schema	Responsibility
+canonical	Facts and dimensions
+metadata	Dataset identity and schema version
+published	Read-only consumption views
+
+No se incorporarán tablas de PVM, PVMC o cohortes vacías.
+
+10.4 SQL reference contract
+
+CREATE SCHEMA IF NOT EXISTS canonical;
+CREATE TABLE canonical.fact_transactions (
+    dataset_id VARCHAR NOT NULL,
+    transaction_id VARCHAR NOT NULL,
+    event_date DATE NOT NULL,
+    product_id VARCHAR NOT NULL,
+    customer_id VARCHAR NOT NULL,
+    region_id VARCHAR NOT NULL,
+    channel_id VARCHAR NOT NULL,
+    units DECIMAL(18,4) NOT NULL,
+    net_revenue DECIMAL(20,2) NOT NULL,
+    cogs DECIMAL(20,2) NOT NULL,
+    currency_code VARCHAR NOT NULL,
+    uom_code VARCHAR NOT NULL,
+    PRIMARY KEY (dataset_id, transaction_id),
+    CHECK (units > 0),
+    CHECK (net_revenue > 0),
+    CHECK (cogs >= 0)
+);
+
+La integridad referencial se verificará explícitamente durante G1, independientemente de las restricciones físicas disponibles en DuckDB.
+
+10.5 Concurrency policy
+
+La implementación inicial utilizará un único proceso escritor.
+
+Las interfaces de consumo deberán consultar snapshots publicados mediante conexiones de solo lectura. El nuevo dataset se construirá en staging, se validará y se cerrará antes de actualizar el puntero de publicación.
+
+Esto evita depender de escrituras concurrentes desde Streamlit y otros procesos.
+
+11. Reproducibility specification
+
+11.1 Reproducibility levels
+
+Level	Definition	Foundation scope
+RPL-01	Configuration reproducibility	Required
+RPL-02	Population reproducibility	Required
+RPL-03	Transaction reproducibility	Required
+RPL-04	Canonical persistence reproducibility	Required
+RPL-05	Analytical result reproducibility	Deferred
+RPL-06	Cross-platform equivalence	Exploratory
+
+La fundación deberá demostrar reproducibilidad dentro de un entorno computacional equivalente y versionado.
+
+La equivalencia exacta entre sistemas operativos, arquitecturas de CPU o versiones diferentes de dependencias no se asumirá sin pruebas específicas.
+
+11.2 Canonical hashing
+
+No se utilizará el hash binario de DuckDB o Parquet como única prueba de reproducibilidad.
+
+El hash lógico deberá calcularse mediante un procedimiento determinista:
+
+* Seleccionar los campos canónicos en un orden fijo.
+* Ordenar las filas mediante su llave lógica.
+* Normalizar fechas, decimales, cadenas y valores nulos.
+* Serializar con una codificación inequívoca y versionada.
+* Calcular SHA-256 por tabla.
+* Combinar los hashes mediante un manifiesto ordenado de assets.
+
+Los campos operacionales, como run_id y timestamps de ejecución, deberán excluirse del hash lógico del dataset.
+
+11.3 Dataset identity
+
+Para evitar una dependencia circular entre dataset_id y dataset_hash, el procedimiento será:
+
+H_{content}=SHA256(CanonicalPayload)dataset\id=\text{DS-}H{content}
+
+El payload utilizado para determinar la identidad excluirá inicialmente dataset_id. Una vez calculada la identidad, se incorporará a los registros persistidos.
+
+El identificador deberá conservar el hash completo internamente. La interfaz podrá mostrar una representación abreviada.
+
+11.4 Run manifest — CT-010
+
+{
+  "manifest_version": "0.1.0",
+  "run_id": null,
+  "dataset_id": null,
+  "engine_version": "0.1.0",
+  "git_commit": null,
+  "execution_mode": "SYNTHETIC",
+  "scenario_id": "S00",
+  "scenario_version": "0.1.0",
+  "seed": 42,
+  "random_stream_version": "0.1.0",
+  "canonicalization_version": "0.1.0",
+  "config_hash": null,
+  "dataset_hash": null,
+  "ground_truth_hash": null,
+  "dependency_lock_hash": null,
+  "runtime": {
+    "python_version": null,
+    "numpy_version": null,
+    "platform": null
+  },
+  "started_at": null,
+  "completed_at": null,
+  "validation": {
+    "G1": "NOT_EXECUTED",
+    "G2": "NOT_EXECUTED",
+    "G3": "NOT_APPLICABLE",
+    "G4": "NOT_APPLICABLE",
+    "G5": "NOT_APPLICABLE",
+    "G6": "NOT_APPLICABLE"
+  },
+  "publication_status": "NOT_PUBLISHED"
+}
+
+Este contrato constituye una plantilla de implementación, no el manifiesto de una ejecución existente.
+
+12. Pipeline orchestration
+
+12.1 Execution sequence
+
+P01
+
+Resolve configuration
+
+Validar parámetros y calcular config hash.
+
+P02
+
+Initialize execution
+
+Crear run ID y staging directory.
+
+P03
+
+Generate populations
+
+Construir identidades y parámetros persistentes.
+
+P04
+
+Generate transactions
+
+Ejecutar comportamiento e intervenciones.
+
+P05
+
+Canonicalize dataset
+
+Normalizar tipos, llaves e importes.
+
+P06
+
+Persist candidate
+
+Escribir Parquet y DuckDB en staging.
+
+P07
+
+Execute G1
+
+Verificar contratos e integridad.
+
+P08
+
+Execute G2
+
+Regenerar independientemente y comparar hashes.
+
+P09
+
+Finalize evidence
+
+Registrar resultados y manifiestos.
+
+P10
+
+Publish or reject
+
+Promover exclusivamente candidatos elegibles.
+
+La regeneración de G2 deberá utilizar un contexto de ejecución independiente, no una copia del DataFrame previamente generado.
+
+12.2 Command-line interface
+
+La CLI será la interfaz primaria de ejecución y verificación.
+
+# Generate and validate baseline
+python -m cie run --scenario S00 --seed 42
+# Generate margin compression scenario
+python -m cie run --scenario S08-A --seed 42
+# Inspect an existing run
+python -m cie inspect --run-id RUN_ID
+# Verify an existing run independently
+python -m cie verify --run-id RUN_ID
+# List available releases
+python -m cie releases
+# Execute automated test suite
+pytest -q
+
+Estos comandos representan la interfaz requerida. No se encuentran implementados todavía.
+
+12.3 Pipeline reference interface
+
+from pathlib import Path
+from typing import Protocol
+class FoundationPipeline(Protocol):
+    def run(
+        self,
+        scenario_id: str,
+        seed: int,
+        config_path: Path
+    ) -> str:
+        """Execute a controlled foundation run."""
+        ...
+    def verify(self, run_id: str):
+        """Independently verify foundation invariants."""
+        ...
+    def publish(self, run_id: str):
+        """Publish an eligible validated dataset."""
+        ...
+
+La implementación deberá retornar errores estructurados y códigos de salida no nulos cuando una ejecución falle o no satisfaga sus controles obligatorios.
+
+13. Controlled publication
+
+13.1 Publication state model
+
+13.2 Publication eligibility
+
+Una ejecución podrá publicarse únicamente cuando:
+
+Eligible =
+G1_{PASS}
+\land G2_{PASS}
+\land Manifest_{Complete}
+\land Storage_{Verified}
+
+La publicación deberá actualizar de forma atómica la referencia al dataset activo, dentro de las garantías del filesystem utilizado.
+
+Si la publicación falla, el release anterior deberá permanecer intacto.
+
+13.3 Release pointer
+
+{
+  "release_id": null,
+  "dataset_id": null,
+  "run_id": null,
+  "engine_version": "0.1.0",
+  "dataset_hash": null,
+  "published_at": null,
+  "validation_profile": "FOUNDATION",
+  "validation_status": "NOT_EXECUTED"
+}
+
+La publicación de un dataset de fundación no equivale a certificar métricas económicas, cohortes o detectores.
+
+14. Validation Gate G1 — Data Integrity
+
+G1 deberá verificar que el dataset satisface los contratos canónicos y puede utilizarse como una fundación analítica consistente.
+
+14.1 Mandatory validation checks
+
+Check ID	Validation	Acceptance criterion
+G1-01	Schema conformance	100% de campos obligatorios
+G1-02	Physical data types	100% conformidad
+G1-03	Transaction key uniqueness	0 duplicados
+G1-04	Dimension key uniqueness	0 duplicados
+G1-05	Product referential integrity	0 referencias huérfanas
+G1-06	Customer referential integrity	0 referencias huérfanas
+G1-07	Region and channel integrity	0 referencias huérfanas
+G1-08	Calendar integrity	0 fechas fuera de rango
+G1-09	Quantity validity	0 cantidades no positivas
+G1-10	Revenue validity	0 ingresos no positivos
+G1-11	Cost validity	0 costos negativos o nulos
+G1-12	Currency consistency	Una moneda válida
+G1-13	UOM consistency	Una UOM válida
+G1-14	Dataset isolation	0 referencias cross-dataset
+G1-15	Population cardinality	Conforme a configuración
+G1-16	Dataset completeness	Dataset no vacío para escenarios fundacionales
+G1-17	Parquet/DuckDB equivalence	Igual contenido lógico
+G1-18	Ground truth isolation	Sin campos experimentales privados en assets publicados
+G1-19	Provenance integrity	Identidad y configuración trazables
+G1-20	Manifest consistency	Referencias y hashes consistentes
+
+Gate acceptance: todos los controles obligatorios deberán obtener PASS.
+
+No se utilizará un promedio de calidad que permita compensar una violación crítica con resultados satisfactorios en otros controles.
+
+15. Validation Gate G2 — Reproducibility
+
+G2 deberá verificar que el motor produce resultados equivalentes bajo condiciones controladas.
+
+15.1 Mandatory validation checks
+
+Check ID	Validation	Acceptance criterion
+G2-01	Configuration resolution	Igual configuración efectiva
+G2-02	Configuration hash	Hash idéntico
+G2-03	Product population	Hash lógico idéntico
+G2-04	Customer population	Hash lógico idéntico
+G2-05	Transaction dataset	Hash lógico idéntico
+G2-06	Ground truth	Hash lógico idéntico
+G2-07	Dataset identity	Igual dataset ID
+G2-08	Run identity independence	Diferentes run IDs
+G2-09	Seed sensitivity	Diferente semilla produce dataset diferente en fixture no degenerado
+G2-10	Canonical ordering	Hash independiente del orden físico de filas
+G2-11	Stream independence	Modificar un subflujo no altera otros subflujos independientes
+G2-12	Intervention timing	Sin modificaciones anteriores al inicio
+G2-13	Scenario comparability	Poblaciones y observaciones preintervención equivalentes
+G2-14	Persistence round-trip	Contenido lógico preservado
+G2-15	Environment traceability	Runtime y dependencias registrados
+
+Los controles G2-09 y G2-11 deberán utilizar fixtures diseñados específicamente para verificar esas propiedades. No se exigirá que cualquier cambio arbitrario de semilla o parámetro produzca necesariamente una diferencia observable.
+
+15.2 Canonical reproducibility experiment
+
+Run	Scenario	Seed	Expected logical result
+E01-A	S00	42	Reference hash H1
+E01-B	S00	42	H1
+E01-C	S00	43	Different hash
+E02-A	S08-A	42	Reference hash H2
+E02-B	S08-A	42	H2
+
+La comparación entre E01-A y E02-A deberá verificar adicionalmente:
+
+* Igualdad de poblaciones observables.
+* Igualdad de transacciones anteriores al inicio de las intervenciones, excluyendo identificadores derivados del dataset completo.
+* Diferencias posteriores compatibles con los mecanismos generativos aplicados.
+
+La última condición deberá verificarse mediante fixtures controlados y propiedades del mecanismo, no mediante la exigencia de porcentajes agregados exactos.
+
+16. Automated test specification
+
+16.1 Test architecture
+
+La suite de pruebas se organizará en tres niveles.
+
+Test level	Purpose
+Unit	Verificar componentes individuales
+Integration	Verificar interacciones entre componentes
+Invariant	Verificar propiedades fundamentales del sistema
+
+16.2 Initial test registry
+
+Test ID	Test case
+FT-001	Valid configuration accepted
+FT-002	Unknown configuration field rejected
+FT-003	Invalid probability rejected
+FT-004	Deterministic population generation
+FT-005	Independent random streams
+FT-006	Persistent entity identifiers
+FT-007	Valid transaction generation
+FT-008	Duplicate transaction rejected
+FT-009	Orphan product reference rejected
+FT-010	Orphan customer reference rejected
+FT-011	Invalid transaction date rejected
+FT-012	Negative units rejected
+FT-013	Negative gross profit permitted
+FT-014	Intervention temporal boundary
+FT-015	Intervention scope boundary
+FT-016	Conflicting interventions rejected
+FT-017	Baseline scenario has no interventions
+FT-018	Canonical hash stable under row reorder
+FT-019	Dataset identity deterministic
+FT-020	Parquet round-trip equivalence
+FT-021	DuckDB round-trip equivalence
+FT-022	Ground truth excluded from consumption
+FT-023	Failed validation blocks publication
+FT-024	Failed refresh preserves previous release
+FT-025	Independent repeated-run verification
+FT-026	Preintervention scenario equivalence
+FT-027	Cost intervention independent of price
+FT-028	Manifest integrity
+
+16.3 Negative testing
+
+El motor deberá demostrar no solamente que acepta datasets válidos, sino que rechaza datasets inválidos.
+
+Fault injection verification
+
+Duplicate transaction ID
+
+G1-03
+
+Must reject
+
+Missing customer reference
+
+G1-06
+
+Must reject
+
+Modified canonical dataset
+
+G2-05 / G1-20
+
+Must reject
+
+Invalid intervention configuration
+
+FT-016
+
+Must reject
+
+Publication failure
+
+FT-024
+
+Must reject
+
+Expected behavior. Ninguna de estas pruebas ha sido ejecutada.
+
+17. Foundation Explorer
+
+Aunque el dashboard comercial completo pertenece a v0.5.0, incorporaría una interfaz mínima desde la primera versión.
+
+Su objetivo será hacer observable el estado real de la fundación y facilitar su demostración en Replit.
+
+No deberá introducir lógica económica no gobernada.
+
+17.1 Interface prototype
+
+CIE
+
+Computational Foundation v0.1.0
+
+Prototype
+
+Experimental scenarioS08-A — Margin CompressionMaster seed
+
+Configured products
+
+30
+
+Configured customers
+
+500
+
+Observation horizon
+
+36 months
+
+Generated transactions
+
+—
+
+Scenario configuration
+
+Price intervention	+2%
+Demand intervention	+10%
+Cost intervention	+15%
+Mix intervention	None
+
+Validation status
+
+G1 — Data Integrity
+
+NOT EXECUTED
+
+G2 — Reproducibility
+
+NOT EXECUTED
+
+Proposed execution command
+
+python -m cie run –scenario S08-A –seed 42
+
+Copy execution commandPrototipo interactivo de la interfaz. Seleccionar un escenario no ejecuta el generador ni crea datos.
+
+17.2 Foundation Explorer requirements
+
+View	Responsibility
+Configuration	Mostrar configuración efectiva
+Dataset Explorer	Inspeccionar hechos y dimensiones
+Run History	Consultar ejecuciones
+Validation Center	Mostrar checks G1 y G2
+Provenance	Mostrar hashes, versiones y manifiestos
+
+La interfaz deberá mostrar únicamente resultados reales de ejecuciones persistidas. Antes de la primera ejecución, deberá mostrar estados vacíos o NOT_EXECUTED.
+
+18. Replit deployment specification
+
+18.1 Initial deployment topology
+
+Se propone ejecutar el núcleo Python y Streamlit dentro del mismo entorno Replit.
+
+18.2 Proposed startup command
+
+streamlit run dashboard/app.py \
+  --server.address 0.0.0.0 \
+  --server.port 8501 \
+  --server.headless true
+
+La configuración definitiva de puertos y runtime deberá verificarse contra el entorno Replit utilizado.
+
+18.3 Deployment verification requirements
+
+ID	Verification
+DEP-01	Dependency installation
+DEP-02	Python package import
+DEP-03	CLI execution
+DEP-04	DuckDB write/read
+DEP-05	Parquet write/read
+DEP-06	Streamlit startup
+DEP-07	Filesystem persistence after restart
+DEP-08	Memory and runtime measurement
+DEP-09	Single-writer behavior
+DEP-10	Last-valid-release preservation
+
+No se presupone que la modalidad de despliegue de Replit garantice persistencia durable.
+
+Si el almacenamiento local resulta efímero, el entorno deberá utilizarse como demostrador reconstruible hasta que se incorpore una solución de persistencia adecuada.
+
+19. Implementation work packages
+
+La implementación se dividirá en seis paquetes de trabajo. Cada paquete deberá producir evidencia verificable antes de avanzar al siguiente.
+
+1
+
+WP-01
+
+Repository & Contracts
+
+Inicializar proyecto, dependencias, configuración y contratos.
+
+Exit evidence: Configuration and schema tests.
+
+2
+
+WP-02
+
+Deterministic Simulation
+
+Poblaciones, subflujos aleatorios y generador transaccional.
+
+Exit evidence: Repeatable synthetic dataset.
+
+3
+
+WP-03
+
+Scenario & Intervention Engine
+
+Implementar S00, S01, S02, S03 y S08-A.
+
+Exit evidence: Controlled intervention fixtures.
+
+4
+
+WP-04
+
+Persistence & Provenance
+
+DuckDB, Parquet, hashing y manifiestos.
+
+Exit evidence: Verified storage round-trip.
+
+5
+
+WP-05
+
+Foundation Validation
+
+G1, G2, fault injection y publicación controlada.
+
+Exit evidence: Foundation verification package.
+
+6
+
+WP-06
+
+Replit Demonstrator
+
+Foundation Explorer, documentación y pruebas operativas.
+
+Exit evidence: Reproducible end-to-end demonstration.
+
+19.1 Implementation dependency matrix
+
+Work package	Dependencies
+WP-01	None
+WP-02	WP-01
+WP-03	WP-02
+WP-04	WP-01, WP-02
+WP-05	WP-03, WP-04
+WP-06	WP-05
+
+No es necesario implementar los cinco escenarios antes de realizar la primera ejecución del motor.
+
+S00 deberá utilizarse como primer vertical slice funcional: configuración → generación → persistencia → validación.
+
+Una vez verificado ese flujo, se incorporarán las intervenciones.
+
+20. Foundation acceptance criteria
+
+La release CIE v0.1.0 podrá considerarse elegible para certificación de fundación únicamente cuando se satisfagan los siguientes criterios.
+
+Foundation Release Readiness
+
+0/14
+
+Repository initialized and dependencies locked
+
+AC-01
+
+Canonical contracts implemented
+
+AC-02
+
+Deterministic population and transaction generation
+
+AC-03
+
+Five foundational scenarios implemented
+
+AC-04
+
+Ground truth isolation verified
+
+AC-05
+
+DuckDB and Parquet equivalence verified
+
+AC-06
+
+Run manifests complete and traceable
+
+AC-07
+
+G1 mandatory checks passed
+
+AC-08
+
+G2 mandatory checks passed
+
+AC-09
+
+Failed publication and refresh tests passed
+
+AC-10
+
+Replit runtime verified
+
+AC-11
+
+Foundation Explorer operational
+
+AC-12
+
+Reproduction instructions documented
+
+AC-13
+
+Independent verification package reviewed
+
+AC-14
+
+Review checklist completion
+
+0%
+
+Copy checklistChecklist manual de seguimiento. Marcar un criterio no genera evidencia ni modifica el estado formal de certificación.
+
+20.1 Certification boundary
+
+El alcance máximo de certificación de esta release será:
+
+CERTIFIED — COMPUTATIONAL FOUNDATION
+
+No podrá utilizarse para declarar:
+
+* Certified PVM/PVMC.
+* Certified Customer Analytics.
+* Certified Drift Detection.
+* Production-ready Commercial Intelligence Engine.
+
+Estas capacidades requieren sus propios controles y evidencia.
+
+21. Foundation verification package
+
+Al finalizar la implementación, deberá generarse un paquete de evidencia estructurado.
+
+Asset ID	Deliverable
+FVP-001	Resolved Configuration
+FVP-002	Dependency Lock
+FVP-003	Canonical Schema Inventory
+FVP-004	Dataset Manifest
+FVP-005	Ground Truth Manifest
+FVP-006	G1 Validation Report
+FVP-007	G2 Reproducibility Report
+FVP-008	Automated Test Report
+FVP-009	Replit Runtime Verification
+FVP-010	Execution Performance Report
+FVP-011	Known Limitations Register
+FVP-012	Release Eligibility Assessment
+
+El paquete deberá preservar evidencia tanto de resultados satisfactorios como de fallas observadas y remediaciones aplicadas.
+
+No será necesario producir doce documentos independientes. Los assets pueden materializarse como archivos JSON, reportes de pruebas y un resumen consolidado.
+
+22. Implementation risk and uncertainty register
+
+ID	Risk / Uncertainty	Control
+IR-01	Dependencia accidental entre subflujos aleatorios	Stable stream IDs
+IR-02	Hashes no deterministas	Canonical serialization
+IR-03	Circularidad en identidad de dataset	Two-stage identity calculation
+IR-04	Acoplamiento artificial entre precio y costo	Independent generative mechanisms
+IR-05	Comparaciones contaminadas por RNG divergence	Common random numbers
+IR-06	Exposición de ground truth	Separate storage and interfaces
+IR-07	Pérdida del último release válido	Staged publication
+IR-08	Variabilidad del runtime Replit	Dependency lock and runtime verification
+IR-09	Crecimiento excesivo del dataset	Configurable resource limits
+IR-10	Complejidad generativa innecesaria	Minimal behavioral model
+IR-11	Confusión entre intervención y resultado observado	Explicit experimental semantics
+IR-12	Certificación prematura	Foundation-only release boundary
+
+La existencia de estos riesgos puede identificarse conceptualmente. Su probabilidad, impacto operativo y efectividad de los controles permanecen pendientes de observación.
+
+23. Preliminary RVS review
+
+La especificación ha sido sometida a una revisión conceptual focalizada de consistencia, no a una validación computacional.
+
+Validation dimension	Assessment	Confidence
+Architecture traceability	Consistent with parent architecture	High
+Scope containment	Foundation capabilities bounded	High
+Canonical identity	Explicit logical and operational separation	High
+Mathematical formulation	Defined; implementation pending	Medium-high
+Reproducibility design	Controls specified	Medium-high
+Scenario comparability	Mechanism proposed; unverified	Medium
+Storage reliability	Environment dependent	Undetermined
+Replit viability	Not tested	Undetermined
+Generative realism	Simplified model	Undetermined
+Computational correctness	Not executed	Undetermined
+
+23.1 Residual implementation decisions
+
+ID	Decision	Resolution point
+ID-01	Exact dependency versions	WP-01
+ID-02	Final decimal serialization specification	WP-01 / WP-04
+ID-03	Customer acquisition distribution	WP-02
+ID-04	Product preference distributions	WP-02
+ID-05	Price and cost noise parameters	WP-02
+ID-06	Exact mix reweighting mechanism	WP-03
+ID-07	Resource limits and execution timeout	WP-06
+ID-08	Replit persistence strategy	WP-06
+
+Estas decisiones no requieren otro ciclo de refinamiento general de la arquitectura. Deben resolverse mediante implementación acotada, fixtures y evidencia técnica.
+
+24. Implementation authorization checkpoint
+
+COMPUTATIONAL FOUNDATION BASELINE
+
+CIE-IMP-001
+
+Version 0.1.0
+
+13
+
+Foundation requirements
+
+5
+
+Foundational scenarios
+
+35
+
+Gate validation checks
+
+28
+
+Automated test specifications
+
+6
+
+Implementation work packages
+
+14
+
+Release acceptance criteria
+
+Specification
+
+PROPOSED
+
+Implementation authorization
+
+PENDING
+
+G1 — Data Integrity
+
+NOT EXECUTED
+
+G2 — Reproducibility
+
+NOT EXECUTED
+
+Release certification
+
+NOT CERTIFIED
+
+Implementation strategy recommendation
+
+Considero que hemos alcanzado el punto adecuado para detener el diseño conceptual y comenzar la implementación.
+
+A diferencia de un proyecto convencional de BI, donde el primer entregable suele ser una visualización, aquí el primer entregable debe ser evidencia de que podemos generar, preservar y reproducir una realidad comercial sintética bajo condiciones controladas.
+
+El orden de maduración del CIE será:
+
+v0.1.0
+
+Generate reality
+
+Computational Foundation
+
+v0.2.0
+
+Explain economic variation
+
+Economic Attribution
+
+v0.3.0
+
+Understand behavioral dynamics
+
+Customer Dynamics
+
+v0.4.0
+
+Detect structural change
+
+Drift & Signal Intelligence
+
+v0.5.0
+
+Integrate commercial evidence
+
+Integrated Demonstrator
+
+v0.6.0
+
+Connect with observed reality
+
+External Connectivity & Scale
+
+Proposed next step
+
+En lugar de generar una tercera especificación extensa, recomiendo producir directamente el CIE Replit Implementation Package — Foundation v0.1.0.
+
+Este paquete deberá contener el código fuente, configuraciones, contratos, pruebas automatizadas, instrucciones de ejecución y Foundation Explorer, organizados en un repositorio portable.
+
+Las decisiones incorporadas sin autorización explícita —distribuciones generativas, fechas, parámetros sintéticos, política de redondeo, asignación de subflujos y protocolo de publicación— permanecen como propuestas de implementación. No se ha creado código ejecutable, desplegado el proyecto en Replit ni verificado computacionalmente ninguno de los gates.
+
+El siguiente incremento de madurez debe provenir de la ejecución y la evidencia, no de una expansión adicional de la especificación.
+
+Construir CIE Foundation Implementation Package

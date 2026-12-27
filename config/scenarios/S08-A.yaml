@@ -1,0 +1,9 @@
+scenario_id: S08-A
+scenario_version: "0.1.0"
+name: Cost-driven Margin Compression
+description: Cost inflation exceeds price growth while demand intensity increases.
+interventions:
+  - {intervention_id: INT-S08A-001, target: unit_cost, mechanism: multiplicative, magnitude: 0.15, start_date: "2025-01-01", end_date: null, scope: {type: global}}
+  - {intervention_id: INT-S08A-002, target: realized_price, mechanism: multiplicative, magnitude: 0.02, start_date: "2025-01-01", end_date: null, scope: {type: global}}
+  - {intervention_id: INT-S08A-003, target: demand_intensity, mechanism: multiplicative, magnitude: 0.10, start_date: "2025-01-01", end_date: null, scope: {type: global}}
+expected_phenomena: [margin_compression, cost_price_divergence, potential_revenue_profit_divergence]
