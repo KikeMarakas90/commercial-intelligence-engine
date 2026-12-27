@@ -42,3 +42,17 @@ mtime_ms = 1798414495975
 storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:99e6a66b-efc0-492d-8f5b-a3981528315d/ca5049e7-7df6-474d-a910-1b8f05b24ac2/8fdc4e43-0080-42a1-abb4-2775a6fadd00"
 storage_version_token = "1798414503051054"
 content_type = "application/octet-stream"
+
+[[outputs]]
+id = "uIGLDXYzcSUk8FlqIS9Fs"
+uri = "file://generated-artifacts/vis-001/CIE-VIS-RVS-001_remediation_evidence.zip"
+type = "unspecified"
+title = "CIE-VIS-RVS-001 remediation evidence"
+description = "Test results, browser checks, scenario comparisons, source diff and limits for the three review fixes."
+logical_id = "d990eb76-9ddc-4a6a-a11e-f0c78c506495"
+content_hash = "sha256:5488b20bb0f8f8cbdd78979c5b79245198e8a41aa28290ff7c3163603187e8fa"
+size = 2280290
+mtime_ms = 1798415871712
+storage_uri = "gcs://replit-rams-assets-janeway/rams/assets/repl:99e6a66b-efc0-492d-8f5b-a3981528315d/d990eb76-9ddc-4a6a-a11e-f0c78c506495/6efcff5b-83dd-4bc7-b0ae-9272b54f3555"
+storage_version_token = "1798415876167074"
+content_type = "application/octet-stream"
